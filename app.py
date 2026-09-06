@@ -272,13 +272,12 @@ def analyze():
 
     food_sec = DBHelper.get_food_security("rice") or {}
 
-    prevalence = DBHelper.get_disease_prevalence("rice")
-    if not prevalence:
-        prevalence = {
-            d["name"]: round(random.uniform(5, 45), 1)
-            for d in disease_list
-            if d["disease_id"] != "healthy"
-        }
+    # Detection counts from this instance's own scan history. These are
+    # COUNTS, not epidemiological prevalence: "Brown Spot: 2" means this
+    # server has diagnosed brown spot twice, not that 2% of fields have it.
+    # An empty history stays empty — the UI shows an empty state rather than
+    # the randomly generated numbers this previously served as statistics.
+    detections = DBHelper.get_detection_counts("rice")
 
     annual_loss = food_sec.get("annual_loss_pct", 30)
     avg_yield   = food_sec.get("average_yield_t_ha", 4.5)
@@ -312,7 +311,10 @@ def analyze():
         "gradcam_overlay": result.get("gradcam_overlay"),
         "food_security":   food_sec,
         "stats": {
-            "prevalence":          prevalence,
+            # Renamed from "prevalence": the value is a per-disease scan count
+            # scoped to this instance, and the old name invited reading it as a
+            # regional prevalence rate.
+            "detections":          detections,
             "yield_data":          yield_data,
             "annual_loss_billion": food_sec.get("annual_loss_billion_usd", 75),
             "loss_pct":            annual_loss,

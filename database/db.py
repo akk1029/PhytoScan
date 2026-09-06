@@ -377,10 +377,14 @@ class DBHelper:
     # ── Analytics ─────────────────────────────────────────────────────
 
     @staticmethod
-    def get_disease_prevalence(crop: str) -> dict:
+    def get_detection_counts(crop: str) -> dict:
         """
-        Return real disease counts from scan history (not random).
-        Keys are disease names, values are scan counts.
+        How many times each disease has been diagnosed by THIS instance.
+
+        Keys are disease names, values are scan counts. This is deliberately
+        not called "prevalence": it describes what this server has seen, not
+        the share of fields affected in any region. Callers must not present
+        these numbers as percentages.
         """
         with get_db() as conn:
             rows = conn.execute(

@@ -97,7 +97,8 @@ A single `/analyze` request flows through the following stages:
    table.
 5. **Cleanup** — the image file is deleted from disk.
 6. **Response** — a JSON payload with the diagnosis, explainability overlay,
-   top-3, and food-security / prevalence statistics for the UI to render.
+   top-3, food-security context, and this instance's per-disease detection
+   counts for the UI to render.
 
 ---
 
@@ -246,8 +247,15 @@ curl -X POST http://localhost:5000/analyze \
 `/analyze` responses:
 
 - **200** — a diagnosis payload (disease info, `confidence`, `affected_area_pct`,
-  `top3`, `gradcam_overlay` as a base64 PNG data URI, `model_source`, and
-  food-security/prevalence stats).
+  `top3`, `gradcam_overlay` as a base64 PNG data URI, `model_source`,
+  food-security context, and `stats.detections`).
+
+  > `stats.detections` is a **count** of how many times this instance has
+  > diagnosed each disease — not an epidemiological prevalence rate. It was
+  > previously named `prevalence` and rendered on a fixed 0–60 axis labelled
+  > "%", which made "diagnosed twice" read as "2% of fields affected". An empty
+  > scan history now yields an empty object and an empty state in the UI,
+  > rather than the random numbers the old fallback invented.
 - **422** — `ood_rejected`: the image doesn't look like a rice leaf. Includes a
   `rice_score` (0–100 similarity).
 - **400** — bad request (no file, unsupported crop, invalid file type).

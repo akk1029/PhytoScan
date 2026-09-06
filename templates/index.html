@@ -885,12 +885,16 @@
 
     <!-- Charts -->
     <div class="section-divider">
-      <span class="section-divider-label">Supply &amp; Demand</span>
+      <span class="section-divider-label">Scan History &amp; Yield Context</span>
     </div>
     <div class="charts-grid fade-in">
       <div class="chart-panel">
-        <h3>Disease Prevalence (%)</h3>
-        <div class="chart-wrap"><canvas id="prevalenceChart"></canvas></div>
+        <h3>Detections On This Instance</h3>
+        <div class="chart-wrap" id="detections-wrap"><canvas id="detectionsChart"></canvas></div>
+        <div class="empty-state" id="detections-empty" style="display:none">
+          No diagnoses recorded yet. This chart counts what this server has
+          diagnosed — it is not a regional prevalence rate.
+        </div>
       </div>
       <div class="chart-panel">
         <h3>Yield Gap Analysis (t/ha)</h3>
@@ -1449,7 +1453,7 @@ function renderResults(data) {
   `;
 
   // Charts
-  renderPrevalenceChart(stats.prevalence, d.name);
+  renderDetectionsChart(stats.detections, d.name);
   renderYieldChart(stats.yield_data);
 
   document.getElementById('results-section').classList.add('visible');
@@ -1491,28 +1495,49 @@ document.addEventListener('DOMContentLoaded', () => {
 const CHART_GRID = 'rgba(20,50,30,0.06)';
 const CHART_TICK = '#6b7a70';
 
-function renderPrevalenceChart(prevalence, detectedName) {
+// Detection COUNTS from this instance's scan history - deliberately not
+// percentages. A fixed 0-60 axis and a "% prevalence" label previously made
+// "diagnosed twice" read as "2% of fields affected".
+function renderDetectionsChart(detections, detectedName) {
+  const wrap  = document.getElementById('detections-wrap');
+  const empty = document.getElementById('detections-empty');
+  const labels = Object.keys(detections || {});
+  const values = Object.values(detections || {});
+
+  if (!labels.length) {
+    if (prevChart) { prevChart.destroy(); prevChart = null; }
+    wrap.style.display = 'none';
+    empty.style.display = 'block';
+    return;
+  }
+  wrap.style.display = '';
+  empty.style.display = 'none';
+
   if (prevChart) prevChart.destroy();
-  const ctx = document.getElementById('prevalenceChart').getContext('2d');
-  const labels = Object.keys(prevalence);
-  const values = Object.values(prevalence);
+  const ctx = document.getElementById('detectionsChart').getContext('2d');
   const bgColors = labels.map(l => l === detectedName ? 'rgba(229,72,77,0.85)' : 'rgba(46,158,82,0.65)');
   const borderColors = labels.map(l => l === detectedName ? '#e5484d' : '#1f7a3d');
+  const maxVal = Math.max.apply(null, values);
 
   prevChart = new Chart(ctx, {
     type: 'bar',
-    data: { labels, datasets: [{ label: 'Prevalence (%)', data: values,
+    data: { labels, datasets: [{ label: 'Diagnoses', data: values,
       backgroundColor: bgColors, borderColor: borderColors, borderWidth: 1, borderRadius: 6 }] },
     options: {
       responsive: true, maintainAspectRatio: false,
       plugins: {
         legend: { display: false },
         tooltip: { backgroundColor: '#0f5226', titleColor: '#fff', bodyColor: '#d6ecd9',
-          callbacks: { label: ctx => ` ${ctx.parsed.y}% prevalence` } }
+          callbacks: {
+            label: ctx => ` diagnosed ${ctx.parsed.y} ${ctx.parsed.y === 1 ? 'time' : 'times'} here`
+          } }
       },
       scales: {
         x: { ticks: { color: CHART_TICK, font: { size: 10 }, maxRotation: 25 }, grid: { color: CHART_GRID } },
-        y: { ticks: { color: CHART_TICK, font: { size: 10 } }, grid: { color: CHART_GRID }, beginAtZero: true, max: 60 }
+        // Integer ticks, scaled to the data - counts have no fixed ceiling.
+        y: { ticks: { color: CHART_TICK, font: { size: 10 }, precision: 0, stepSize: 1 },
+             grid: { color: CHART_GRID }, beginAtZero: true,
+             suggestedMax: Math.max(4, maxVal + 1) }
       }
     }
   });

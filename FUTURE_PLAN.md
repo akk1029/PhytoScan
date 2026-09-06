@@ -27,6 +27,12 @@ Status legend: 🔴 broken / actively wrong · 🟠 not built · 🟡 leftover /
   `__pycache__` cleared; the frontend now sends the `crop` field.
 - **§3 Cleanup gaps** — the upload file is now deleted on *every* exit path from
   `/analyze`, including classification errors, which previously leaked it.
+- **§3 Prevalence chart (option A)** — relabelled as what it measures: detection
+  counts on this instance, integer axis scaled to the data, empty state instead
+  of invented numbers. The API field is now `stats.detections` and the DB helper
+  `get_detection_counts()`; the word "prevalence" was the source of the
+  misreading. Real regional prevalence (option C) is researched in
+  [PREVALENCE_DATA_SOURCES.md](PREVALENCE_DATA_SOURCES.md) and still to be built.
 
 Still open: §2 (auth, rate limiting, error handlers, config layer, Docker, CI,
 Postgres), §3 (prevalence semantics, orphan upload rows, dedup rationale),
@@ -164,7 +170,7 @@ despite the module docstring claiming a "SQLite connection pool"
 
 ## 3. Data correctness — decided wrong or left ambiguous
 
-### 🔴 Prevalence chart labels raw counts as percentages
+### ✅ Prevalence chart labels raw counts as percentages
 `get_disease_prevalence()` returns **scan counts** ([db.py:330-346](database/db.py#L330-L346)),
 but the chart titles them `Disease Prevalence (%)`, formats tooltips as
 `${ctx.parsed.y}% prevalence`, and pins the y-axis to `max: 60`
@@ -173,7 +179,7 @@ With 10 scans in the DB, the chart currently shows "2% prevalence" for a disease
 seen twice. Decide whether this is a count, a share of local scans, or real
 epidemiological prevalence — and label it accordingly.
 
-### 🟠 Prevalence falls back to random numbers
+### ✅ Prevalence falls back to random numbers
 When there is no scan history, [app.py:218-223](app.py#L218-L223) generates
 `random.uniform(5, 45)` per disease and serves it as statistics. Random data
 presented as analytics should be replaced with an explicit empty state.
@@ -311,8 +317,10 @@ today; a trap the moment a second crop is added.
 1. **Fix the class-ID mismatch (§0)** and remove the silent fallback — it is
    producing wrong medical-style advice right now.
 2. **Label the prevalence chart honestly** and remove the random-number fallback (§3).
-3. **Add `.gitignore`, `git init`, prune the 300 MB of surplus weights** (§5) — do this
-   before the tree grows a history it can't shed.
+3. **Build option (c): real regional prevalence** — see
+   [PREVALENCE_DATA_SOURCES.md](PREVALENCE_DATA_SOURCES.md) for the source
+   research, the recommended three-layer design, and the open questions to
+   settle first.
 4. **Decide the bottom-nav question** (§1): build Home/Map/Alerts/Profile, or delete them.
    This is the single biggest scope fork in the project.
 5. **Add the 413/404/500 JSON error handlers and a config layer** (§2) — small, high-value.

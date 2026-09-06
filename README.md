@@ -23,6 +23,7 @@ image on disk after the diagnosis is produced.
 - [App navigation](#app-navigation)
 - [HTTP API](#http-api)
 - [Training the model](#training-the-model)
+- [Comparing architectures](#comparing-architectures)
 - [Building the OOD detector](#building-the-ood-detector)
 - [Deployment](#deployment)
 - [Security & privacy notes](#security--privacy-notes)
@@ -129,7 +130,10 @@ at inference time.
 ```
 PhytoScan/
 ├── app.py                     # Flask backend: routes, upload handling, orchestration
+├── rice_common.py             # Shared class map + data pipeline (used by both trainers)
 ├── train_rice_vgg16.py        # Train the VGG16 classifier (two-phase fine-tuning)
+├── train_rice_baseline.py     # Train an alternative model to compare against it
+├── benchmark_models.py        # Evaluate every trained model on the same test set
 ├── build_ood_detector.py      # Build the PCA + GMM OOD detector (run after training)
 ├── requirements.txt
 │
@@ -231,9 +235,11 @@ way. Values outside WGS84 range are discarded server-side rather than stored.
 | Method | Endpoint    | Description                                                        |
 | ------ | ----------- | ----------------------------------------------------------------- |
 | `GET`  | `/`         | Serves the single-page UI.                                        |
-| `POST` | `/analyze`  | Upload an image (`image` field, `multipart/form-data`), get a diagnosis with Grad-CAM overlay, top-3, and OOD check. Optional `latitude`/`longitude` fields tag the scan for the Map view. |
+| `POST` | `/analyze`  | Upload an image (`image` field, `multipart/form-data`), get a diagnosis with Grad-CAM overlay, top-3, and OOD check. Optional `model` field selects an architecture; optional `latitude`/`longitude` tag the scan for the Map view. |
 | `GET`  | `/history`  | Recent scans joined with upload metadata, including decoded `top3` and any opt-in coordinates. Query: `?limit=N` (max 200). |
 | `GET`  | `/stats`    | Summary stats (total scans, total uploads, top diseases).         |
+| `GET`  | `/models`   | Every trained model currently loaded, for the UI's model selector. Empty when only the mock classifier is available. |
+| `GET`  | `/model-comparison` | Head-to-head benchmark results written by `benchmark_models.py`, or `available: false` if none has been run. |
 | `GET`  | `/model-info` | What is actually loaded: trained model vs mock, training metadata, OOD gate configuration. Backs the Profile view. |
 
 **Example — analyze an image:**
@@ -398,6 +404,82 @@ Outputs:
 
 Once this file is present, the app rejects non-rice uploads automatically with
 HTTP 422. If it's absent, classification still runs but the OOD gate is disabled.
+
+---
+
+## Comparing architectures
+
+The app can serve more than one trained model and let the user pick between them
+per scan. This turns "VGG16 is the right architecture for this task" from an
+assertion into something reproducible on your own images.
+
+### 1. Train an alternative
+
+[train_rice_baseline.py](train_rice_baseline.py) trains a non-VGG16 model on the
+**same data, same 80/20 split, same seed and same augmentation** — all imported
+from [rice_common.py](rice_common.py) so the pipelines cannot drift apart. Only
+the architecture varies.
+
+```bash
+# The scientific control: identical task and schedule, no ImageNet pre-training.
+python train_rice_baseline.py --data_dir ./rice_dataset --arch simple_cnn
+
+# Genuinely competitive backbones
+python train_rice_baseline.py --data_dir ./rice_dataset --arch mobilenetv2
+python train_rice_baseline.py --data_dir ./rice_dataset --arch resnet50
+```
+
+| `--arch` | What it tests |
+| -------- | ------------- |
+| `simple_cnn` | Isolates the value of transfer learning: same data, same schedule, no pre-trained weights. Expected to underperform VGG16 — that gap is the finding. |
+| `mobilenetv2` | Whether a ~14x smaller model is good enough. If you plan to deploy on a phone it may be the better engineering choice even at slightly lower accuracy. |
+| `resnet50` | Whether VGG16 is genuinely the right backbone or just the one that was tried first. The strongest competitor. |
+
+> Run at least `simple_cnn` **and** one pretrained backbone. Beating a
+> from-scratch CNN only demonstrates that pre-training helps, which is already
+> well established; it says nothing about VGG16 specifically.
+
+Each run writes `rice_<arch>.keras`, `rice_<arch>_class_indices.json` and
+`rice_<arch>_metadata.json` into `models/weights/`.
+
+### 2. Give it an OOD detector (optional but recommended)
+
+An OOD detector is bound to the feature space of the model it was built from, so
+each model needs its own. Without one, that model will happily return a rice
+diagnosis for a photo of a car — the UI warns about this when you select it.
+
+```bash
+python build_ood_detector.py --data_dir ./rice_dataset \
+    --model_path ./models/weights/rice_simple_cnn.keras \
+    --prefix rice_simple_cnn
+```
+
+### 3. Benchmark them head to head
+
+```bash
+python benchmark_models.py --data_dir ./rice_dataset
+```
+
+Every discovered model is evaluated on the same held-out test set, and the
+results are written to `models/weights/model_comparison.json`, which the app's
+**Profile** tab renders automatically. Reported per model: test accuracy, macro
+F1, weighted F1, per-class precision/recall/F1, parameter count, and
+milliseconds per image.
+
+Macro F1 sits alongside accuracy on purpose. On an imbalanced test set a model
+can post higher accuracy while doing *worse* on rare classes — and here the rare
+classes include neck blast, the most severe of the ten. When the two metrics
+disagree the benchmark says so explicitly instead of quietly ranking by accuracy.
+
+### 4. Select a model in the UI
+
+Once two or more models are loaded, a **Model** selector appears on the Detect
+tab showing each one's test accuracy, size, and whether it has an OOD gate and
+Grad-CAM support. The Model Reliability panel reports which model actually
+produced the result, and every scan records it in the `model_source` column, so
+history stays interpretable across models.
+
+Below two models the selector hides itself — one option is not a choice.
 
 ---
 

@@ -34,6 +34,12 @@ Status legend: 🔴 broken / actively wrong · 🟠 not built · 🟡 leftover /
   misreading. Real regional prevalence (option C) is researched in
   [PREVALENCE_DATA_SOURCES.md](PREVALENCE_DATA_SOURCES.md) and still to be built.
 
+- **§4 Model versioning / A-B** — the app now loads every trained model it finds,
+  exposes a selector in the UI, records which model produced each scan, and ships
+  `benchmark_models.py` plus a Profile comparison table. `train_rice_baseline.py`
+  adds non-VGG16 architectures to compare against, sharing one data pipeline via
+  `rice_common.py`.
+
 Still open: §2 (auth, rate limiting, error handlers, config layer, Docker, CI,
 Postgres), §3 (prevalence semantics, orphan upload rows, dedup rationale),
 §4 (OOD threshold, calibration, affected-area validation, model versioning),
@@ -247,7 +253,7 @@ literature ([model_loader.py:19-22](models/model_loader.py#L19-L22)) and surface
 as a mitigation, but no actual calibration (temperature scaling, etc.) is
 implemented. 100% confidence displayed to a farmer is a real-world trust problem.
 
-### 🟠 No model versioning or A/B path
+### ✅ No model versioning or A/B path
 One hardcoded path, `rice_vgg16.keras` ([model_loader.py:454](models/model_loader.py#L454)).
 No version field on `scans` beyond `model_source` ∈ {`vgg16`, `mock`}, so results
 from different training runs are indistinguishable in history.

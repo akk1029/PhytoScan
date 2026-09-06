@@ -22,7 +22,10 @@ from flask import Flask, jsonify, render_template, request
 from werkzeug.utils import secure_filename
 
 from database.db import DBHelper, init_db
-from models.model_loader import get_classifier, load_all_models, OODRejection
+from models.model_loader import (
+    get_classifier, load_all_models, available_models,
+    loaded_model_keys, DEFAULT_MODEL, OODRejection,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -156,19 +159,26 @@ def mock_classify(disease_list: list) -> dict:
         "ood":               None,
         "gradcam_overlay":   None,
         "source":            "mock",
+        "model_key":         "mock",
+        "model_label":       "Demo classifier (no trained model)",
     }
 
 
-def classify(image_path: str, disease_list: list) -> dict:
+def classify(image_path: str, disease_list: list, model_key: str = None) -> dict:
     """
-    Runs the full VGG16 + OOD + Grad-CAM pipeline if a trained model is
-    loaded, otherwise falls back to mock_classify(). May raise
-    OODRejection — caller (/analyze) is responsible for catching it.
+    Run the full pipeline (OOD gate, classification, Grad-CAM) using the
+    requested model, falling back to mock_classify() when no trained model
+    is loaded at all. May raise OODRejection — the caller (/analyze) is
+    responsible for catching it.
+
+    An unknown or unavailable `model_key` resolves to the default model
+    rather than failing; the response always reports which model actually
+    ran, so the client can tell when it did not get what it asked for.
     """
-    classifier = get_classifier("rice")
+    classifier = get_classifier(model_key)
     if classifier is not None:
         result = classifier.predict(image_path)
-        result["source"] = "vgg16"
+        result["source"] = result.get("model_key", "unknown")
         return result
     return mock_classify(disease_list)
 
@@ -219,8 +229,9 @@ def analyze():
 
     # ── Run classification — OOD rejection is caught here, before any
     #    scan record is written, so rejected images never pollute history.
+    requested_model = (request.form.get("model") or "").strip() or None
     try:
-        result = classify(filepath, simple_list)
+        result = classify(filepath, simple_list, model_key=requested_model)
     except OODRejection as ood:
         # Still clean up the rejected upload's file from disk.
         delete_upload_file(filepath)
@@ -307,6 +318,8 @@ def analyze():
             "top3":              result.get("top3", []),
         },
         "model_source":    result.get("source", "mock"),
+        "model_label":      result.get("model_label", "Demo classifier"),
+        "model_requested":  requested_model,
         "ood":             result.get("ood"),
         "gradcam_overlay": result.get("gradcam_overlay"),
         "food_security":   food_sec,
@@ -330,6 +343,43 @@ def history():
     return jsonify({"scans": scans, "count": len(scans)})
 
 
+@app.route("/models", methods=["GET"])
+def models():
+    """
+    Every trained model currently loaded, for the UI's model selector.
+
+    Returns an empty list when only the mock classifier is available, so
+    the selector can hide itself rather than offer a choice that does not
+    exist.
+    """
+    return jsonify({
+        "models":  available_models(),
+        "default": DEFAULT_MODEL if DEFAULT_MODEL in loaded_model_keys()
+                   else (loaded_model_keys() or [None])[0],
+    })
+
+
+@app.route("/model-comparison", methods=["GET"])
+def model_comparison():
+    """
+    Head-to-head benchmark results written by benchmark_models.py.
+
+    Deliberately served from a file rather than computed here: a fair
+    comparison runs every model over the whole held-out test set, which is
+    far too slow for a request, and it must be reproducible rather than
+    varying with whatever the user happened to upload.
+    """
+    data = _read_json_artifact("model_comparison.json")
+    if data is None:
+        return jsonify({
+            "available": False,
+            "message": ("No benchmark has been run yet. Train a second model "
+                        "with train_rice_baseline.py, then run "
+                        "benchmark_models.py to generate the comparison."),
+        })
+    return jsonify({"available": True, **data})
+
+
 @app.route("/model-info", methods=["GET"])
 def model_info():
     """
@@ -337,15 +387,15 @@ def model_info():
     OOD gate configuration. Backs the Profile view so the numbers shown to
     the user come from the artifacts on disk rather than hardcoded copy.
     """
-    classifier = get_classifier("rice")
-    info = {
+    classifier = get_classifier()
+    return jsonify({
         "loaded":      classifier is not None,
-        "source":      "vgg16" if classifier is not None else "mock",
+        "source":      classifier.key if classifier is not None else "mock",
         "ood_enabled": bool(classifier is not None and getattr(classifier, "ood", None)),
         "metadata":    _read_json_artifact("rice_metadata.json"),
         "ood_config":  _read_json_artifact("rice_ood_config.json"),
-    }
-    return jsonify(info)
+        "models":      available_models(),
+    })
 
 
 @app.route("/stats", methods=["GET"])

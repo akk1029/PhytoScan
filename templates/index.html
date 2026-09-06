@@ -577,6 +577,55 @@
   }
   .nav-badge.active { display: block; }
 
+  /* ── Model selector ── */
+  .model-list { display: flex; flex-direction: column; gap: 0.5rem; }
+  .model-opt {
+    display: flex; align-items: flex-start; gap: 0.7rem;
+    padding: 0.75rem 0.85rem; border: 1px solid var(--border);
+    border-radius: 12px; background: var(--page); cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .model-opt:hover { border-color: var(--green-300); }
+  .model-opt.selected { border-color: var(--green-500); background: var(--green-tint); }
+  .model-opt input { margin-top: 0.2rem; accent-color: var(--green-600); cursor: pointer; }
+  .mo-body { flex: 1; min-width: 0; }
+  .mo-name { display: block; font-size: 0.82rem; font-weight: 700; color: var(--ink); }
+  .mo-badge {
+    display: inline-block; font-style: normal; font-family: 'DM Mono', monospace;
+    font-size: 0.52rem; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--green-700); background: var(--green-tint-2);
+    border-radius: 5px; padding: 0.1rem 0.3rem; margin-left: 0.35rem;
+    vertical-align: middle;
+  }
+  .mo-desc { display: block; font-size: 0.7rem; color: var(--muted); margin-top: 0.2rem; line-height: 1.5; }
+  .mo-meta {
+    display: block; font-family: 'DM Mono', monospace; font-size: 0.6rem;
+    color: var(--faint); margin-top: 0.35rem;
+  }
+
+  /* ── Comparison table ── */
+  .cmp-scroll { overflow-x: auto; }
+  table.cmp { border-collapse: collapse; width: 100%; font-size: 0.72rem; min-width: 420px; }
+  table.cmp th, table.cmp td {
+    padding: 0.5rem 0.6rem; text-align: right; border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  table.cmp th {
+    font-family: 'DM Mono', monospace; font-size: 0.58rem; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--muted); font-weight: 500;
+  }
+  table.cmp td:first-child, table.cmp th:first-child { text-align: left; }
+  table.cmp tr.best td { background: var(--green-tint); font-weight: 700; }
+  table.cmp td.num { font-family: 'DM Mono', monospace; }
+  .cmp-note {
+    margin-top: 0.8rem; font-size: 0.72rem; color: var(--muted); line-height: 1.6;
+  }
+  .cmp-warn {
+    margin-top: 0.7rem; padding: 0.6rem 0.75rem; border-radius: 10px;
+    background: var(--amber-tint); border: 1px solid rgba(224,149,42,0.3);
+    font-size: 0.72rem; color: var(--ink-2); line-height: 1.55;
+  }
+
   /* ── Footer ── */
   footer {
     padding: 1.5rem 1.25rem 0.5rem;
@@ -707,6 +756,12 @@
         <span id="preview-filename">—</span>
         <button class="preview-remove" onclick="clearImage()">✕ Remove</button>
       </div>
+    </div>
+
+    <div id="model-panel" style="display:none; margin-bottom:1rem">
+      <div class="panel-title">Model</div>
+      <div class="model-list" id="model-list"></div>
+      <p class="hint" id="model-hint"></p>
     </div>
 
     <button id="analyze-btn" class="btn-primary" disabled onclick="runAnalysis()">
@@ -967,6 +1022,11 @@
     </div>
 
     <div class="panel">
+      <div class="panel-title">Model Comparison</div>
+      <div id="model-comparison"></div>
+    </div>
+
+    <div class="panel">
       <div class="panel-title">Privacy</div>
       <ul class="action-list privacy-list">
         <li>Uploaded photos are deleted from the server the moment the diagnosis is produced.</li>
@@ -1080,7 +1140,7 @@ function showView(name) {
   if (name === 'home')    loadHome();
   if (name === 'map')     loadMap();
   if (name === 'alerts')  loadAlerts();
-  if (name === 'profile') loadProfile();
+  if (name === 'profile') { loadProfile(); loadComparison(); }
 }
 
 // ── Home ───────────────────────────────────────────
@@ -1229,6 +1289,119 @@ function requestLocation() {
   });
 }
 
+// ── Model selector ─────────────────────────────────
+let availableModels = [];
+let selectedModel = null;
+
+function fmtParams(n) {
+  if (!n) return '—';
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M params';
+  if (n >= 1e3) return (n / 1e3).toFixed(0) + 'K params';
+  return n + ' params';
+}
+
+async function loadModels() {
+  const panel = document.getElementById('model-panel');
+  const list  = document.getElementById('model-list');
+  const hint  = document.getElementById('model-hint');
+  try {
+    const data = await getJSON('/models');
+    availableModels = data.models || [];
+    selectedModel = data.default || (availableModels[0] || {}).key || null;
+
+    // One model is not a choice - showing a selector would be noise.
+    if (availableModels.length < 2) {
+      panel.style.display = 'none';
+      return;
+    }
+    panel.style.display = 'block';
+
+    list.innerHTML = availableModels.map(m => {
+      const bits = [];
+      if (m.accuracy_pct != null) bits.push(m.accuracy_pct + '% test acc');
+      if (m.params) bits.push(fmtParams(m.params));
+      bits.push(m.ood_enabled ? 'OOD gate on' : 'no OOD gate');
+      if (!m.gradcam) bits.push('no Grad-CAM');
+      return `
+        <label class="model-opt ${m.key === selectedModel ? 'selected' : ''}" data-key="${m.key}">
+          <input type="radio" name="model-choice" value="${escapeHtml(m.key)}"
+                 ${m.key === selectedModel ? 'checked' : ''} />
+          <span class="mo-body">
+            <span class="mo-name">${escapeHtml(m.label)}${m.is_default ? '<em class="mo-badge">default</em>' : ''}</span>
+            <span class="mo-desc">${escapeHtml(m.description)}</span>
+            <span class="mo-meta">${escapeHtml(bits.join(' \u00b7 '))}</span>
+          </span>
+        </label>`;
+    }).join('');
+
+    list.querySelectorAll('input[name="model-choice"]').forEach(input => {
+      input.addEventListener('change', () => {
+        selectedModel = input.value;
+        list.querySelectorAll('.model-opt').forEach(el => {
+          el.classList.toggle('selected', el.dataset.key === selectedModel);
+        });
+        updateModelHint();
+      });
+    });
+    updateModelHint();
+  } catch (err) {
+    panel.style.display = 'none';
+  }
+}
+
+function updateModelHint() {
+  const m = availableModels.find(x => x.key === selectedModel);
+  const hint = document.getElementById('model-hint');
+  if (!m) { hint.textContent = ''; return; }
+  hint.textContent = m.ood_enabled
+    ? 'Run the same image through different models to compare them directly.'
+    : 'This model has no OOD detector, so non-rice images will NOT be rejected — it will return a rice diagnosis for any photo.';
+}
+
+// ── Model comparison (Profile) ─────────────────────
+async function loadComparison() {
+  const el = document.getElementById('model-comparison');
+  try {
+    const data = await getJSON('/model-comparison');
+    if (!data.available) {
+      el.innerHTML = emptyState(data.message || 'No benchmark has been run yet.');
+      return;
+    }
+    const rows = data.results || [];
+    const bestAcc = data.summary ? data.summary.most_accurate : null;
+    const bestF1  = data.summary ? data.summary.best_macro_f1 : null;
+
+    let html = `<div class="cmp-scroll"><table class="cmp">
+      <thead><tr>
+        <th>Model</th><th>Acc %</th><th>Macro F1</th><th>ms/img</th><th>Params</th>
+      </tr></thead><tbody>` +
+      rows.map(r => `
+        <tr class="${r.key === bestAcc ? 'best' : ''}">
+          <td>${escapeHtml(r.label || r.key)}</td>
+          <td class="num">${r.accuracy_pct != null ? r.accuracy_pct.toFixed(2) : '—'}</td>
+          <td class="num">${r.macro_f1 != null ? r.macro_f1.toFixed(4) : '—'}</td>
+          <td class="num">${r.ms_per_image != null ? r.ms_per_image.toFixed(1) : '—'}</td>
+          <td class="num">${r.params ? r.params.toLocaleString() : '—'}</td>
+        </tr>`).join('') +
+      `</tbody></table></div>`;
+
+    html += `<p class="cmp-note">Every model evaluated on the same
+      ${data.test_images} held-out test images, with the same preprocessing.
+      Benchmark run ${escapeHtml((data.generated_at || '').slice(0, 10))}.</p>`;
+
+    if (bestAcc && bestF1 && bestAcc !== bestF1) {
+      html += `<p class="cmp-warn"><strong>Accuracy and macro F1 disagree.</strong>
+        ${escapeHtml(bestAcc)} has the higher accuracy but ${escapeHtml(bestF1)} has the
+        better macro F1, which usually means the accuracy leader is winning on
+        common classes and losing on rare ones. Check per-class recall before
+        treating either as the better model.</p>`;
+    }
+    el.innerHTML = html;
+  } catch (err) {
+    el.innerHTML = emptyState('Could not load the comparison: ' + err.message);
+  }
+}
+
 // ── Profile ────────────────────────────────────────
 function kvRow(k, v) {
   return `<div class="kv-row"><span class="kv-k">${escapeHtml(k)}</span><span class="kv-v">${escapeHtml(v)}</span></div>`;
@@ -1316,6 +1489,7 @@ async function runAnalysis() {
   const formData = new FormData();
   formData.append('image', selectedFile);
   formData.append('crop', 'rice');
+  if (selectedModel) formData.append('model', selectedModel);
 
   // Only present if the user switched location tagging on in the Map tab.
   const coords = await requestLocation();
@@ -1418,7 +1592,8 @@ function renderResults(data) {
   // Model transparency
   const ood = data.ood;
   document.getElementById('t-rice-score').textContent = ood ? `${ood.rice_score}/100` : 'N/A';
-  document.getElementById('t-source').textContent = data.model_source === 'vgg16' ? 'VGG16' : 'Demo';
+  document.getElementById('t-source').textContent =
+    data.model_label || (data.model_source === 'mock' ? 'Demo' : data.model_source);
 
   const top3 = d.top3 || [];
   if (top3.length >= 2) {
@@ -1487,6 +1662,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
 
   initLocationToggle();
+  loadModels();
   showView(location.hash.slice(1) || 'detect');
   refreshAlertBadge();
 });

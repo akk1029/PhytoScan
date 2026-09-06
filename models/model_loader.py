@@ -2,16 +2,18 @@
 models/model_loader.py
 ═══════════════════════════════════════════════════════════════════════
 PhytoScan — Rice Leaf Disease Detection
-Loads the trained VGG16 model and runs the full inference pipeline:
+
+Loads every trained rice model that is present on disk and runs the full
+inference pipeline for whichever one the caller selects:
 
   1. Preprocessing           — resize + normalise to match training
   2. OOD detection            — PCA + Gaussian Mixture Model on the
-                                 VGG16 penultimate-layer feature space
+                                 network's penultimate feature space
                                  (Lu et al., 2025; Carvalho, Vellasco
                                  and Amaral, 2023, 2024)
-  3. VGG16 classification     — transfer learning, two-phase fine-tuned
+  3. Classification           — softmax over the 10 rice classes
                                  (Elakya and Manoranjitham, 2024;
-                                 Ghosal and Sarkar, 2020)
+                                  Ghosal and Sarkar, 2020)
   4. Grad-CAM visualisation    — explainability overlay highlighting
                                  which regions of the leaf drove the
                                  classification decision
@@ -20,6 +22,18 @@ Loads the trained VGG16 model and runs the full inference pipeline:
                                  UI so users see model uncertainty
                                  rather than a single overconfident
                                  label (Carvalho, Vellasco and Amaral, 2024)
+
+MULTI-MODEL SUPPORT
+───────────────────
+The registry below describes every architecture this app knows about.
+Any model whose artifacts exist in models/weights/ is loaded at startup
+and becomes selectable from the UI; the rest are simply skipped. This
+makes an architecture comparison something the user can run for
+themselves on their own image, rather than a claim in a report.
+
+Nothing here assumes VGG16. Grad-CAM, the feature extractor and the OOD
+gate are all resolved per model, and a model that cannot support one of
+them still loads and classifies.
 """
 
 import os
@@ -51,6 +65,56 @@ except ImportError:
     MATPLOTLIB_AVAILABLE = False
 
 IMG_SIZE = (224, 224)
+MODELS_DIR = os.path.join(os.path.dirname(__file__), 'weights')
+
+
+# ══════════════════════════════════════════════════════════════════════
+# MODEL REGISTRY
+# ══════════════════════════════════════════════════════════════════════
+# One entry per architecture the project can serve. `model` is the only
+# required artifact; a model without an OOD detector still classifies,
+# with the out-of-distribution gate disabled for that model only.
+#
+# vgg16 keeps its original un-prefixed artifact names for backward
+# compatibility with weights trained before multi-model support existed.
+
+MODEL_SPECS = {
+    "vgg16": {
+        "label":       "VGG16 (transfer learning)",
+        "description": "16-layer ImageNet backbone, two-phase fine-tuned. The reference model.",
+        "model":       "rice_vgg16.keras",
+        "classes":     "rice_class_indices.json",
+        "ood":         "rice_ood_detector.pkl",
+        "metadata":    "rice_metadata.json",
+    },
+    "simple_cnn": {
+        "label":       "Simple CNN (from scratch)",
+        "description": "4-block convolutional network with no pre-training. The control for transfer learning.",
+        "model":       "rice_simple_cnn.keras",
+        "classes":     "rice_simple_cnn_class_indices.json",
+        "ood":         "rice_simple_cnn_ood_detector.pkl",
+        "metadata":    "rice_simple_cnn_metadata.json",
+    },
+    "mobilenetv2": {
+        "label":       "MobileNetV2 (transfer learning)",
+        "description": "Lightweight depthwise-separable backbone, built for on-device inference.",
+        "model":       "rice_mobilenetv2.keras",
+        "classes":     "rice_mobilenetv2_class_indices.json",
+        "ood":         "rice_mobilenetv2_ood_detector.pkl",
+        "metadata":    "rice_mobilenetv2_metadata.json",
+    },
+    "resnet50": {
+        "label":       "ResNet50 (transfer learning)",
+        "description": "50-layer residual backbone. The strongest competitor to VGG16 here.",
+        "model":       "rice_resnet50.keras",
+        "classes":     "rice_resnet50_class_indices.json",
+        "ood":         "rice_resnet50_ood_detector.pkl",
+        "metadata":    "rice_resnet50_metadata.json",
+    },
+}
+
+# Which model answers a request that does not name one.
+DEFAULT_MODEL = "vgg16"
 
 
 def preprocess_image(image_path: str) -> np.ndarray:
@@ -73,12 +137,15 @@ class OODDetector:
 
     Per Lu et al. (2025), feature-space density estimation requires no
     modification to the trained model and no OOD samples during training.
-    A 256-d feature vector from the VGG16 penultimate layer is reduced to
-    64 dimensions via PCA (retaining ~95% variance), then scored against
-    a fitted GMM. Inputs scoring below the threshold are rejected as
+    A 256-d feature vector from the penultimate layer is reduced to 64
+    dimensions via PCA (retaining ~95% variance), then scored against a
+    fitted GMM. Inputs scoring below the threshold are rejected as
     out-of-distribution (e.g. a selfie, a different crop, an unrelated
     object), per the two-stage approach in Carvalho, Vellasco and
     Amaral (2023).
+
+    A detector is bound to the feature space of the model it was built
+    from, so each model needs its own.
     """
 
     def __init__(self, pkl_path: str):
@@ -89,10 +156,10 @@ class OODDetector:
         self.threshold = data['threshold']
         self.ll_mean   = data['ll_mean']
         self.ll_std    = data['ll_std']
-        print(f"  OOD detector loaded  (threshold={self.threshold:.2f})")
+        print(f"    OOD detector loaded  (threshold={self.threshold:.2f})")
 
     def score(self, feature_vector: np.ndarray) -> dict:
-        """feature_vector : shape (256,) from the penultimate Dense layer."""
+        """feature_vector : shape (256,) from the penultimate layer."""
         vec_pca = self.pca.transform(feature_vector.reshape(1, -1))
         ll      = float(self.gmm.score_samples(vec_pca)[0])
         is_ood  = ll < self.threshold
@@ -130,170 +197,221 @@ class OODRejection(Exception):
 
 
 # ══════════════════════════════════════════════════════════════════════
-# VGG16 CLASSIFIER WITH GRAD-CAM
+# CLASSIFIER
 # (Elakya and Manoranjitham, 2024; Ritharson et al., 2024;
-#  Ghosal and Sarkar, 2020 — VGG16 transfer learning for rice leaf disease;
+#  Ghosal and Sarkar, 2020 — transfer learning for rice leaf disease;
 #  Kaya and Gürsoy, 2025 — Grad-CAM for practitioner trust)
 # ══════════════════════════════════════════════════════════════════════
 
-class VGG16Classifier:
+class RiceClassifier:
     """
-    Wraps the trained rice VGG16 model.
+    Wraps one trained rice model, whatever its architecture.
 
     Pipeline per predict() call:
-      1. OOD gate (feature-space GMM, see OODDetector)
+      1. OOD gate (feature-space GMM, see OODDetector) — skipped if this
+         model has no detector
       2. Softmax classification over the rice disease classes
-      3. Grad-CAM heatmap over the LAST CONVOLUTIONAL layer of VGG16
-         (block5_conv3), highlighting which regions of the leaf most
-         influenced the prediction — addresses the explainability gap
-         identified by Kaya and Gürsoy (2025)
-      4. Top-3 confidence breakdown — surfaces model uncertainty to
-         the UI rather than a single overconfident label, addressing
-         the calibration concerns raised by Carvalho, Vellasco and
+      3. Grad-CAM heatmap over the model's last convolutional feature map,
+         highlighting which regions of the leaf most influenced the
+         prediction — addresses the explainability gap identified by
+         Kaya and Gürsoy (2025)
+      4. Top-3 confidence breakdown — surfaces model uncertainty to the
+         UI rather than a single overconfident label, addressing the
+         calibration concerns raised by Carvalho, Vellasco and
          Amaral (2024)
 
-    Grad-CAM is OPTIONAL: if the model architecture doesn't expose the
-    expected nested VGG16 sub-model and conv layer, Grad-CAM is silently
-    disabled and the classifier still loads and works normally — a
-    Grad-CAM construction failure must never prevent the model from
-    loading.
+    Grad-CAM is OPTIONAL throughout: if the architecture does not expose a
+    usable convolutional feature map, Grad-CAM is disabled for that model
+    and everything else still works. A Grad-CAM construction failure must
+    never prevent a model from loading.
     """
 
-    # Name of VGG16's last convolutional layer — used for Grad-CAM.
-    GRAD_CAM_LAYER = "block5_conv3"
+    # VGG16's last convolutional layer. Preferred when present because it
+    # gives a 14x14 map (finer than the 7x7 after block5_pool), and because
+    # it is the layer the original implementation was validated against.
+    VGG16_GRAD_CAM_LAYER = "block5_conv3"
 
-    def __init__(self, model_path: str, class_index_path: str):
+    def __init__(self, key: str, spec: dict, weights_dir: str = MODELS_DIR):
+        self.key   = key
+        self.spec  = spec
+        self.label = spec.get("label", key)
+
+        model_path = os.path.join(weights_dir, spec["model"])
+        class_path = os.path.join(weights_dir, spec["classes"])
         if not os.path.exists(model_path):
             raise FileNotFoundError(f"Model not found: {model_path}")
-        if not os.path.exists(class_index_path):
-            raise FileNotFoundError(f"Class index not found: {class_index_path}")
+        if not os.path.exists(class_path):
+            raise FileNotFoundError(f"Class index not found: {class_path}")
 
-        print(f"  Loading model : {model_path}")
+        print(f"    Loading model : {os.path.basename(model_path)}")
         self.model = tf.keras.models.load_model(model_path)
 
-        with open(class_index_path) as f:
+        with open(class_path) as f:
             raw = json.load(f)
         self.class_index = {int(k): v for k, v in raw.items()}
-        print(f"  Class map     : {self.class_index}")
 
-        # ── Feature extractor (penultimate Dense layer, for OOD) ───────
-        penultimate = self.model.layers[-2]
+        # ── Metadata (accuracy, params) for the UI comparison ──────────
+        self.metadata = None
+        meta_path = os.path.join(weights_dir, spec.get("metadata", ""))
+        if spec.get("metadata") and os.path.exists(meta_path):
+            try:
+                with open(meta_path, encoding='utf-8') as f:
+                    self.metadata = json.load(f)
+            except (OSError, ValueError):
+                self.metadata = None
+
+        # ── Feature extractor (penultimate layer, for OOD) ─────────────
+        # Prefer an explicitly named 'features' layer; fall back to the
+        # second-to-last layer, which is what the original VGG16 model used.
+        try:
+            feature_layer = self.model.get_layer('features')
+        except (ValueError, KeyError):
+            feature_layer = self.model.layers[-2]
         self.feature_extractor = tf.keras.Model(
             inputs=self.model.input,
-            outputs=penultimate.output
+            outputs=feature_layer.output
         )
-        print(f"  Feature layer : '{penultimate.name}' "
-              f"(dim={penultimate.output.shape[-1]})")
+        print(f"    Feature layer : '{feature_layer.name}' "
+              f"(dim={feature_layer.output.shape[-1]})")
 
-        # ── Grad-CAM model setup (NEVER fatal — wrapped in try/except) ──
+        # ── Grad-CAM (NEVER fatal) ────────────────────────────────────
         try:
             self.grad_model = self._build_grad_cam_model()
         except Exception as exc:
-            print(f"  Grad-CAM      : disabled (setup failed: {exc})")
+            print(f"    Grad-CAM      : disabled (setup failed: {exc})")
             self.grad_model = None
 
-        # ── OOD detector (auto-discovered from model filename) ──────────
-        ood_path = os.path.join(
-            os.path.dirname(model_path),
-            os.path.basename(model_path)
-                .replace('_vgg16.keras', '_ood_detector.pkl')
-                .replace('_vgg16.h5',    '_ood_detector.pkl')
-        )
-        if os.path.exists(ood_path):
-            self.ood = OODDetector(ood_path)
-        else:
-            self.ood = None
-            print(f"  OOD detector  : not found — run build_ood_detector.py to enable")
+        # ── OOD detector, per model ───────────────────────────────────
+        self.ood = None
+        ood_name = spec.get("ood")
+        if ood_name:
+            ood_path = os.path.join(weights_dir, ood_name)
+            if os.path.exists(ood_path):
+                try:
+                    self.ood = OODDetector(ood_path)
+                except Exception as exc:
+                    print(f"    OOD detector  : failed to load ({exc})")
+            else:
+                print(f"    OOD detector  : not found — "
+                      f"run build_ood_detector.py --prefix rice_{self.key} to enable")
+
+    # ── Grad-CAM construction ─────────────────────────────────────────
+
+    def _nested_backbone(self):
+        """Return the nested Keras Model (pretrained backbone), if any."""
+        for layer in self.model.layers:
+            if isinstance(layer, tf.keras.Model):
+                return layer
+        return None
 
     def _build_grad_cam_model(self):
         """
-        Build a model that outputs both the target conv layer's
-        activations and the final predictions, for Grad-CAM.
+        Build {conv_model, head_model} so gradients of the predicted class
+        can flow back into a convolutional feature map.
 
-        IMPORTANT — why this approach:
-        The trained model is a Functional model built as:
-            inputs -> VGG16(...) (a nested Functional sub-model)
-                   -> GlobalAveragePooling2D -> Dense -> ... -> softmax
+        Three cases, in order of preference:
 
-        Trying to build `tf.keras.Model(inputs=self.model.inputs,
-        outputs=[vgg_base.get_layer(...).output, self.model.output])`
-        fails with "Graph disconnected" in recent Keras versions, because
-        the nested VGG16 sub-model's internal layers are not part of the
-        same KerasTensor graph as the outer model's input — the nested
-        model is called as a single opaque op from the outer graph's
-        perspective.
+        1. **Nested VGG16** — target `block5_conv3` specifically. This is
+           the original, validated path and gives the finest heatmap.
 
-        WORKAROUND: build a standalone model from the VGG16 sub-model's
-        OWN input to the target conv layer's output. This sub-model has
-        its own internally-consistent graph (vgg_base.input ->
-        block5_conv3), so it can be used directly:
+        2. **Any other nested backbone** (MobileNetV2, ResNet50) — target
+           the backbone's OWN OUTPUT rather than a layer inside it.
+           Reaching inside a residual network and replaying its layers
+           sequentially does not work: skip connections mean the layers do
+           not form a chain. The backbone output is still the last conv
+           feature map, so Grad-CAM is valid, just at that resolution.
 
-            conv_output = vgg_features_model(input_image)
+        3. **Flat model** (the from-scratch CNN) — target the last Conv2D
+           and replay the layers after it, which genuinely are a chain.
 
-        The full prediction is obtained separately via self.model(...).
-        Gradients are computed by re-running both the conv-feature
-        sub-model AND the head (GAP -> Dense -> ... -> softmax) inside
-        a single GradientTape, connecting them manually.
+        Why a two-model split at all: building
+        `Model(inputs=self.model.inputs, outputs=[inner_layer.output, ...])`
+        raises "Graph disconnected" in recent Keras, because a nested
+        sub-model is an opaque single op from the outer graph's point of
+        view. Splitting into conv_model + head_model and connecting them
+        manually inside one GradientTape avoids that entirely.
 
-        Returns None if the architecture doesn't expose a VGG16 sub-model
-        with the expected layer name — Grad-CAM is then skipped
-        gracefully in predict().
+        Returns None when no convolutional feature map can be resolved.
         """
-        try:
-            vgg_base = self.model.get_layer("vgg16")
-        except ValueError:
-            print(f"  Grad-CAM      : disabled (no nested 'vgg16' sub-model found)")
+        backbone = self._nested_backbone()
+
+        if backbone is not None:
+            conv_tensor_layer = None
+            # Case 1: VGG16's known-good inner layer
+            if backbone.name == 'vgg16':
+                try:
+                    conv_tensor_layer = backbone.get_layer(self.VGG16_GRAD_CAM_LAYER)
+                except ValueError:
+                    conv_tensor_layer = None
+
+            if conv_tensor_layer is not None:
+                conv_model = tf.keras.Model(inputs=backbone.input,
+                                            outputs=conv_tensor_layer.output)
+                # Everything after the backbone in the outer model. block5_pool
+                # is skipped; GlobalAveragePooling2D is size-agnostic, so the
+                # head is built with flexible spatial dims.
+                channels = conv_tensor_layer.output.shape[-1]
+                head_input = tf.keras.Input(shape=(None, None, channels))
+                x = head_input
+                for layer in self._layers_after(self.model, backbone):
+                    x = layer(x)
+                head_model = tf.keras.Model(head_input, x)
+                print(f"    Grad-CAM      : enabled "
+                      f"(layer='{self.VGG16_GRAD_CAM_LAYER}')")
+                return {"conv_model": conv_model, "head_model": head_model}
+
+            # Case 2: use the backbone's output as the feature map
+            if len(backbone.output.shape) != 4:
+                print("    Grad-CAM      : disabled (backbone output is not spatial)")
+                return None
+            conv_model = tf.keras.Model(inputs=backbone.input,
+                                        outputs=backbone.output)
+            head_input = tf.keras.Input(shape=backbone.output.shape[1:])
+            x = head_input
+            for layer in self._layers_after(self.model, backbone):
+                x = layer(x)
+            head_model = tf.keras.Model(head_input, x)
+            print(f"    Grad-CAM      : enabled (layer='{backbone.name} output')")
+            return {"conv_model": conv_model, "head_model": head_model}
+
+        # Case 3: flat model — last Conv2D, then replay the chain after it
+        conv_idx = None
+        for i, layer in enumerate(self.model.layers):
+            if isinstance(layer, tf.keras.layers.Conv2D):
+                conv_idx = i
+        if conv_idx is None:
+            print("    Grad-CAM      : disabled (no convolutional layer found)")
             return None
 
-        try:
-            conv_layer = vgg_base.get_layer(self.GRAD_CAM_LAYER)
-        except ValueError:
-            print(f"  Grad-CAM      : disabled "
-                  f"('{self.GRAD_CAM_LAYER}' not found in VGG16 base)")
-            return None
-
-        # Standalone model: VGG16's own input -> target conv layer output
-        # This graph is self-contained (vgg_base.input is the true source
-        # tensor for vgg_base's layers), so it builds without error.
-        conv_feature_model = tf.keras.Model(
-            inputs=vgg_base.input,
-            outputs=conv_layer.output
-        )
-
-        # The "head" is everything in self.model AFTER the vgg16 sub-model:
-        # GlobalAveragePooling2D -> Dense -> Dropout -> ... -> softmax.
-        # We rebuild it as a callable chain operating on conv feature maps,
-        # so we can connect it manually inside the GradientTape in
-        # _generate_gradcam().
-        #
-        # IMPORTANT: block5_conv3 (used for Grad-CAM) has a LARGER spatial
-        # size (14x14) than the VGG16 base's final output after pooling
-        # (7x7, from block5_pool). GlobalAveragePooling2D handles either
-        # size fine numerically, but a fixed-shape Input layer would
-        # reject the mismatched shape. We therefore build head_input with
-        # only the channel dimension fixed and spatial dims left flexible.
-        num_channels = vgg_base.output_shape[-1]   # e.g. 512
-        head_input = tf.keras.Input(shape=(None, None, num_channels))
+        conv_layer = self.model.layers[conv_idx]
+        conv_model = tf.keras.Model(inputs=self.model.input,
+                                    outputs=conv_layer.output)
+        head_input = tf.keras.Input(shape=conv_layer.output.shape[1:])
         x = head_input
-        # Re-apply every layer that comes after the vgg16 layer in the
-        # outer model, in order, by reusing their (already-trained) weights.
-        found_vgg = False
-        for layer in self.model.layers:
-            if layer is vgg_base:
-                found_vgg = True
-                continue
-            if not found_vgg:
-                continue  # skip the Input layer before vgg16
+        for layer in self.model.layers[conv_idx + 1:]:
             x = layer(x)
-        head_model = tf.keras.Model(inputs=head_input, outputs=x)
+        head_model = tf.keras.Model(head_input, x)
+        print(f"    Grad-CAM      : enabled (layer='{conv_layer.name}')")
+        return {"conv_model": conv_model, "head_model": head_model}
 
-        print(f"  Grad-CAM      : enabled (layer='{self.GRAD_CAM_LAYER}')")
-        return {"conv_model": conv_feature_model, "head_model": head_model}
+    @staticmethod
+    def _layers_after(model, target):
+        """Layers of `model` that come strictly after `target`, in order."""
+        out, seen = [], False
+        for layer in model.layers:
+            if layer is target:
+                seen = True
+                continue
+            if seen:
+                out.append(layer)
+        return out
+
+    # ── Inference ─────────────────────────────────────────────────────
 
     def predict(self, image_path: str) -> dict:
         """
         Full inference pipeline. Raises OODRejection if the image is
-        not a rice leaf.
+        not a rice leaf and this model has an OOD detector.
 
         Returns
         -------
@@ -302,13 +420,15 @@ class VGG16Classifier:
           "confidence"        : float 0-100,
           "affected_area_pct" : float 0-90,
           "top3"              : list of {disease_id, confidence},
-          "ood"               : {is_ood, rice_score, ll_score, threshold},
-          "gradcam_overlay"   : base64 PNG string | None
+          "ood"               : {is_ood, rice_score, ll_score, threshold} | None,
+          "gradcam_overlay"   : base64 PNG string | None,
+          "model_key"         : str,
+          "model_label"       : str
         }
         """
         arr = preprocess_image(image_path)
 
-        # Step 1: features for OOD check
+        # Step 1: features for the OOD check
         features = self.feature_extractor.predict(arr, verbose=0)[0]
 
         ood_result = None
@@ -348,6 +468,8 @@ class VGG16Classifier:
             "top3":              self._top3(probs),
             "ood":               ood_result,
             "gradcam_overlay":   gradcam_b64,
+            "model_key":         self.key,
+            "model_label":       self.label,
         }
 
     # ── Grad-CAM ─────────────────────────────────────────────────────
@@ -357,16 +479,13 @@ class VGG16Classifier:
 
     def _generate_gradcam(self, arr: np.ndarray, image_path: str, class_idx: int) -> str:
         """
-        Compute a Grad-CAM heatmap for the predicted class over the
-        last convolutional layer of VGG16, overlay it on the original
-        image, and return the result as a base64-encoded PNG.
+        Compute a Grad-CAM heatmap for the predicted class over the model's
+        last convolutional feature map, overlay it on the original image,
+        and return the result as a base64-encoded PNG.
 
-        Uses the two-model split built in _build_grad_cam_model():
-          conv_model: input image -> block5_conv3 feature maps
-          head_model: feature maps -> softmax predictions
-        Both are run inside a single GradientTape so gradients of the
-        predicted class score flow back through the head into the conv
-        feature maps.
+        conv_model and head_model are both run inside a single GradientTape
+        so gradients of the predicted class score flow back through the head
+        into the conv feature maps.
         """
         conv_model = self.grad_model["conv_model"]
         head_model = self.grad_model["head_model"]
@@ -445,41 +564,96 @@ class VGG16Classifier:
         return min(round(pct, 1), 90.0)
 
 
+# Backwards-compatible alias: this class was VGG16-specific before
+# multi-model support was added.
+VGG16Classifier = RiceClassifier
+
+
 # ══════════════════════════════════════════════════════════════════════
-# MODEL REGISTRY — rice only
+# REGISTRY
 # ══════════════════════════════════════════════════════════════════════
 
-MODELS_DIR = os.path.join(os.path.dirname(__file__), 'weights')
-
-RICE_MODEL_PATH = os.path.join(MODELS_DIR, "rice_vgg16.keras")
-RICE_INDEX_PATH = os.path.join(MODELS_DIR, "rice_class_indices.json")
-
-_classifier = None
+_classifiers: dict = {}
 
 
 def load_all_models():
-    """Load the rice VGG16 model at Flask startup."""
-    global _classifier
-    print("\n[PhytoScan] Loading rice VGG16 model...")
+    """Load every model whose artifacts are present, at Flask startup."""
+    global _classifiers
+    _classifiers = {}
+    print("\n[PhytoScan] Loading rice models...")
 
     if not TF_AVAILABLE:
         print("  ⏭️  TensorFlow not installed — using mock classifier")
-        print("[PhytoScan] Model ready: False\n")
+        print("[PhytoScan] Models ready: 0\n")
         return
 
-    if os.path.exists(RICE_MODEL_PATH) and os.path.exists(RICE_INDEX_PATH):
+    for key, spec in MODEL_SPECS.items():
+        model_path = os.path.join(MODELS_DIR, spec["model"])
+        class_path = os.path.join(MODELS_DIR, spec["classes"])
+        if not (os.path.exists(model_path) and os.path.exists(class_path)):
+            continue
+        print(f"  • {key}")
         try:
-            _classifier = VGG16Classifier(RICE_MODEL_PATH, RICE_INDEX_PATH)
-            print("  ✅ rice — loaded")
+            _classifiers[key] = RiceClassifier(key, spec)
+            print(f"    ✅ {key} — loaded")
         except Exception as exc:
-            print(f"  ❌ rice — failed: {exc}")
-    else:
-        missing = [os.path.basename(p) for p in (RICE_MODEL_PATH, RICE_INDEX_PATH)
-                   if not os.path.exists(p)]
-        print(f"  ⏭️  rice — mock fallback (missing: {', '.join(missing)})")
-    print(f"[PhytoScan] Model ready: {_classifier is not None}\n")
+            print(f"    ❌ {key} — failed: {exc}")
+
+    if not _classifiers:
+        print("  ⏭️  No trained models found — mock fallback in use")
+        print("     Train one with train_rice_vgg16.py or train_rice_baseline.py")
+
+    print(f"[PhytoScan] Models ready: {len(_classifiers)} "
+          f"({', '.join(_classifiers) or 'none'})\n")
 
 
-def get_classifier(crop: str = "rice"):
-    """Return the loaded rice VGG16Classifier, or None (→ mock fallback)."""
-    return _classifier
+def get_classifier(model_key: str = None):
+    """
+    Return a loaded classifier.
+
+    `model_key` selects an architecture; None or an unknown key falls back
+    to DEFAULT_MODEL, then to any loaded model. Returns None when nothing
+    is loaded, which sends the caller to the mock classifier.
+
+    Note the legacy call `get_classifier("rice")` still works — "rice" is
+    not a model key, so it resolves to the default.
+    """
+    if not _classifiers:
+        return None
+    if model_key in _classifiers:
+        return _classifiers[model_key]
+    if DEFAULT_MODEL in _classifiers:
+        return _classifiers[DEFAULT_MODEL]
+    return next(iter(_classifiers.values()))
+
+
+def available_models() -> list:
+    """
+    Describe every loaded model for the UI's model selector.
+
+    Ordered with the default first, then by test accuracy where known, so
+    the selector does not imply a ranking the numbers do not support.
+    """
+    out = []
+    for key, clf in _classifiers.items():
+        meta = clf.metadata or {}
+        out.append({
+            "key":          key,
+            "label":        clf.label,
+            "description":  clf.spec.get("description", ""),
+            "is_default":   key == DEFAULT_MODEL,
+            "ood_enabled":  clf.ood is not None,
+            "gradcam":      clf.grad_model is not None,
+            "accuracy_pct": meta.get("test_accuracy_pct"),
+            "params":       meta.get("total_params"),
+            "architecture": meta.get("architecture", key),
+            "transfer_learning": meta.get("transfer_learning"),
+            "train_seconds": meta.get("train_seconds"),
+        })
+    out.sort(key=lambda m: (not m["is_default"],
+                            -(m["accuracy_pct"] or 0)))
+    return out
+
+
+def loaded_model_keys() -> list:
+    return list(_classifiers)

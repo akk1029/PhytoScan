@@ -59,7 +59,6 @@ Expected dataset layout:
 """
 
 import os
-import sys
 import json
 import argparse
 import numpy as np
@@ -69,14 +68,6 @@ import matplotlib.pyplot as plt
 import tensorflow as tf
 from tensorflow.keras import layers, optimizers, callbacks
 from tensorflow.keras.applications import VGG16
-from tensorflow.keras.preprocessing.image import ImageDataGenerator
-
-# ── Optional: live GPU memory monitor (pip install gputil) ────────────
-try:
-    import GPUtil
-    GPUTIL_AVAILABLE = True
-except ImportError:
-    GPUTIL_AVAILABLE = False
 
 # ── Optional: per-class report (pip install scikit-learn) ──────────────
 try:
@@ -86,202 +77,14 @@ try:
 except ImportError:
     SKLEARN_AVAILABLE = False
 
-# ── Reproducibility ────────────────────────────────────────────────────
-SEED = 42
-tf.random.set_seed(SEED)
-np.random.seed(SEED)
-
-# ── Dataset class mapping ────────────────────────────────────────────────
-# Actual dataset folder name  →  disease_id used in app.py RICE_DISEASE_MAP
-# (10 classes — includes "healthy" and a pest-infestation class "rice_hispa")
-FOLDER_TO_ID = {
-    "bacterial_leaf_blight": "bacterial_leaf_blight",
-    "brown_spot":            "brown_spot",
-    "healthy":               "healthy",
-    "leaf_blast":            "leaf_blast",
-    "leaf_scald":            "leaf_scald",
-    "narrow_brown_spot":     "narrow_brown_spot",
-    "neck_blast":            "neck_blast",
-    "rice_hispa":            "rice_hispa",
-    "sheath_blight":         "sheath_blight",
-    "tungro":                "tungro",
-}
-
-IMG_SIZE = (224, 224)
-
-
-# ══════════════════════════════════════════════════════════════════════
-# GPU SETUP
-# ══════════════════════════════════════════════════════════════════════
-
-def setup_gpu(gpu_id: int = 0, memory_limit_mb: int = None, multi_gpu: bool = False):
-    """
-    Configure TensorFlow GPU usage.
-
-    Parameters
-    ----------
-    gpu_id          : which GPU to use (0-indexed). Ignored if multi_gpu=True.
-    memory_limit_mb : cap GPU memory (MB). None = use all available VRAM.
-    multi_gpu       : if True, use MirroredStrategy across all visible GPUs.
-
-    Returns
-    -------
-    strategy : tf.distribute.Strategy  — wrap model.fit() calls inside this.
-    """
-    gpus = tf.config.list_physical_devices('GPU')
-
-    if not gpus:
-        print("\n⚠️  No GPU detected — training on CPU.")
-        print("   To use your GPU, see the GPU SUPPORT notes at the top of this file.\n")
-        return tf.distribute.get_strategy()   # default = no-op CPU strategy
-
-    print(f"\n{'='*60}")
-    print(f"  GPU(s) detected: {len(gpus)}")
-    for i, g in enumerate(gpus):
-        print(f"    [{i}] {g.name}")
-
-    if multi_gpu and len(gpus) > 1:
-        # ── MirroredStrategy: splits each batch across all GPUs ───────
-        # Effective batch size = batch_size × num_gpus
-        # Gradients are averaged automatically.
-        strategy = tf.distribute.MirroredStrategy()
-        print(f"\n  Strategy : MirroredStrategy ({len(gpus)} GPUs)")
-        print(f"  Devices  : {strategy.extended.worker_devices}")
-
-        for gpu in gpus:
-            tf.config.experimental.set_memory_growth(gpu, True)
-
-    else:
-        # ── Single GPU ────────────────────────────────────────────────
-        try:
-            tf.config.set_visible_devices(gpus[gpu_id], 'GPU')
-            visible = tf.config.get_visible_devices('GPU')
-        except IndexError:
-            print(f"  ⚠️  GPU {gpu_id} not found, defaulting to GPU 0")
-            tf.config.set_visible_devices(gpus[0], 'GPU')
-            visible = tf.config.get_visible_devices('GPU')
-
-        # Memory growth: allocate VRAM on demand instead of grabbing it all
-        for gpu in visible:
-            tf.config.experimental.set_memory_growth(gpu, True)
-
-        # Optional hard VRAM cap (useful when sharing the GPU with other apps)
-        if memory_limit_mb:
-            tf.config.set_logical_device_configuration(
-                visible[0],
-                [tf.config.LogicalDeviceConfiguration(memory_limit=memory_limit_mb)]
-            )
-            print(f"\n  GPU VRAM cap : {memory_limit_mb} MB")
-
-        strategy = tf.distribute.get_strategy()
-        print(f"\n  Strategy : Single GPU → {visible[0].name}")
-
-    # ── Mixed precision (float16 compute, float32 weights) ─────────────
-    # Roughly 2x faster on Tensor Core GPUs (RTX 20xx/30xx/40xx, A100, etc.)
-    tf.keras.mixed_precision.set_global_policy('mixed_float16')
-    print(f"  Precision: mixed_float16 (faster on Tensor Core GPUs)")
-    print(f"{'='*60}\n")
-
-    return strategy
-
-
-def print_gpu_memory():
-    """Print current GPU memory usage if GPUtil is available."""
-    if not GPUTIL_AVAILABLE:
-        return
-    try:
-        for gpu in GPUtil.getGPUs():
-            print(f"  GPU {gpu.id} — Used: {gpu.memoryUsed:.0f} MB / "
-                  f"{gpu.memoryTotal:.0f} MB  ({gpu.memoryUtil*100:.1f}%)")
-    except Exception:
-        pass
-
-
-# ══════════════════════════════════════════════════════════════════════
-# DATA
-# ══════════════════════════════════════════════════════════════════════
-
-def validate_dataset(data_dir: str):
-    print("[1/5] Validating dataset...")
-    for split in ["train", "test"]:
-        path = os.path.join(data_dir, split)
-        if not os.path.isdir(path):
-            sys.exit(f"❌  Missing folder: {path}")
-        found = {d for d in os.listdir(path) if os.path.isdir(os.path.join(path, d))}
-        missing = set(FOLDER_TO_ID) - found
-        if missing:
-            sys.exit(f"❌  {split}/ missing class folders: {missing}\n"
-                     f"    Found: {found}\n"
-                     f"    Expected: {set(FOLDER_TO_ID)}")
-        for cls in FOLDER_TO_ID:
-            n = len([f for f in os.listdir(os.path.join(path, cls))
-                     if f.lower().endswith(('.jpg', '.jpeg', '.png', '.webp'))])
-            print(f"  {split:5s}/{cls:22s} → {n} images")
-    print("  ✅ Dataset OK\n")
-
-
-def build_generators(data_dir: str, batch_size: int):
-    """
-    Real-world augmentation pipeline (Lu, Chen, Olaniyi and Huang, 2022;
-    Zeng, 2024; Lee and Lee, 2025).
-
-    Each augmentation simulates a specific real-world condition:
-      rotation_range=40        → phones held at any angle in the field
-      width/height_shift=0.2   → subject not always centred in frame
-      shear_range=0.15         → perspective distortion when shooting at an angle
-      zoom_range=0.25          → close-up macro shots vs distant full-plant shots
-      horizontal_flip=True     → leaves appear mirrored depending on which side
-      vertical_flip=True       → upside-down images from some camera orientations
-      brightness_range=[0.5,1.5] → harsh noon sun vs overcast / indoor lighting
-      channel_shift_range=30   → colour casts from different light temperatures
-      fill_mode='reflect'      → more natural border fill than 'nearest' for crops
-    """
-    print("[2/5] Building data generators (real-world augmentation enabled)...")
-
-    train_aug = ImageDataGenerator(
-        rescale=1./255,
-        validation_split=0.20,
-        rotation_range=40,
-        width_shift_range=0.2,
-        height_shift_range=0.2,
-        shear_range=0.15,
-        zoom_range=0.25,
-        horizontal_flip=True,
-        vertical_flip=True,
-        brightness_range=[0.5, 1.5],
-        channel_shift_range=30.0,
-        fill_mode='reflect'
-    )
-    val_aug  = ImageDataGenerator(rescale=1./255, validation_split=0.20)
-    test_aug = ImageDataGenerator(rescale=1./255)
-
-    common = dict(target_size=IMG_SIZE, batch_size=batch_size,
-                   class_mode='categorical')
-
-    train_gen = train_aug.flow_from_directory(
-        os.path.join(data_dir, 'train'), subset='training',
-        shuffle=True, seed=SEED, **common)
-
-    val_gen = val_aug.flow_from_directory(
-        os.path.join(data_dir, 'train'), subset='validation',
-        shuffle=False, seed=SEED, **common)
-
-    test_gen = test_aug.flow_from_directory(
-        os.path.join(data_dir, 'test'), shuffle=False, **common)
-
-    print(f"  Train : {train_gen.samples} images")
-    print(f"  Val   : {val_gen.samples} images")
-    print(f"  Test  : {test_gen.samples} images")
-    print(f"  Classes (alphabetical order Keras assigned):")
-    for folder, idx in sorted(train_gen.class_indices.items(), key=lambda x: x[1]):
-        print(f"    [{idx}] {folder:22s} → {FOLDER_TO_ID[folder]}")
-
-    for folder in FOLDER_TO_ID:
-        if folder not in train_gen.class_indices:
-            sys.exit(f"❌  Class '{folder}' not found in train/. "
-                     f"Found: {list(train_gen.class_indices.keys())}")
-    print()
-    return train_gen, val_gen, test_gen
+# ── Shared with train_rice_baseline.py so both models see identical data ──
+# FOLDER_TO_ID lives in ONE place on purpose: a second copy is how the
+# bacterial-leaf-blight class id drifted out of sync with the disease table.
+from rice_common import (
+    IMG_SIZE,
+    setup_gpu, print_gpu_memory,
+    validate_dataset, build_generators, save_class_indices,
+)
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -344,29 +147,6 @@ def build_model(num_classes: int, strategy):
 # SAVE CLASS INDICES
 # ══════════════════════════════════════════════════════════════════════
 
-def save_class_indices(train_gen, output_dir: str) -> dict:
-    """
-    Saves  {"0": "bacterial_blight", "1": "rice_blast", ...}
-    Keys are string integers; values are disease_ids used by app.py
-    and model_loader.py.
-    """
-    keras_indices = train_gen.class_indices          # {"Bacterial Blight": 0, ...}
-    index_to_id   = {
-        str(idx): FOLDER_TO_ID[folder]
-        for folder, idx in keras_indices.items()
-    }
-    path = os.path.join(output_dir, "rice_class_indices.json")
-    with open(path, 'w') as f:
-        json.dump(index_to_id, f, indent=2)
-    print(f"  Class index map saved → {path}")
-    print(f"  Content: {index_to_id}\n")
-    return index_to_id
-
-
-# ══════════════════════════════════════════════════════════════════════
-# TRAINING
-# ══════════════════════════════════════════════════════════════════════
-
 def run_training(data_dir, output_dir, batch_size,
                   epochs_frozen, epochs_finetune,
                   gpu_id, memory_limit_mb, multi_gpu):
@@ -385,7 +165,7 @@ def run_training(data_dir, output_dir, batch_size,
     model, base_model = build_model(num_classes, strategy)
 
     # Save class indices now — safe even if training crashes later
-    index_to_id = save_class_indices(train_gen, output_dir)
+    index_to_id = save_class_indices(train_gen, output_dir, prefix='rice')
 
     # ── 4. Phase 1: train head, VGG16 frozen ─────────────────────────────
     # (Gautam et al., 2022 — freeze base for initial training)

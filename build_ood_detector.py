@@ -98,7 +98,8 @@ def extract_features(extractor: tf.keras.Model, data_dir: str) -> np.ndarray:
 def build_detector(features: np.ndarray,
                     n_components: int,
                     threshold_percentile: int,
-                    output_dir: str):
+                    output_dir: str,
+                   prefix: str = 'rice'):
     """
     Fit PCA + GaussianMixture on the extracted features.
     Save the fitted objects and threshold to a .pkl file.
@@ -159,7 +160,7 @@ def build_detector(features: np.ndarray,
            title='OOD Detector — Log-likelihood Distribution of Training Images')
     ax.legend()
     plt.tight_layout()
-    plot_path = os.path.join(output_dir, "rice_ood_distribution.png")
+    plot_path = os.path.join(output_dir, f"{prefix}_ood_distribution.png")
     plt.savefig(plot_path, dpi=120)
     plt.close()
     print(f"  Distribution plot → {plot_path}")
@@ -178,7 +179,7 @@ def build_detector(features: np.ndarray,
         "ll_std":      float(log_likelihoods.std()),
     }
 
-    pkl_path = os.path.join(output_dir, "rice_ood_detector.pkl")
+    pkl_path = os.path.join(output_dir, f"{prefix}_ood_detector.pkl")
     with open(pkl_path, 'wb') as f:
         pickle.dump(detector, f)
     print(f"\n  ✅ OOD detector saved → {pkl_path}")
@@ -186,7 +187,7 @@ def build_detector(features: np.ndarray,
     # ── Step 7: Save human-readable config ───────────────────────────────
     config = {k: v for k, v in detector.items()
               if k not in ('pca', 'gmm')}  # skip sklearn objects (not JSON serialisable)
-    with open(os.path.join(output_dir, "rice_ood_config.json"), 'w') as f:
+    with open(os.path.join(output_dir, f"{prefix}_ood_config.json"), 'w') as f:
         json.dump(config, f, indent=2)
 
     return detector, threshold
@@ -197,6 +198,13 @@ if __name__ == '__main__':
         description='Build OOD detector for the rice VGG16 model',
         formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
+    parser.add_argument('--prefix',
+                         default='rice',
+                         help="Artifact name prefix. Use 'rice' for the VGG16 model "
+                              "(which keeps its original filenames) and 'rice_<arch>' "
+                              "for a baseline, e.g. --prefix rice_simple_cnn. An OOD "
+                              "detector is bound to the feature space of the model it "
+                              "was built from and cannot be shared between models.")
     parser.add_argument('--data_dir',
                          default='./rice_dataset',
                          help='Dataset root with train/ and test/')
@@ -236,7 +244,8 @@ if __name__ == '__main__':
         features,
         n_components=args.n_components,
         threshold_percentile=args.threshold_percentile,
-        output_dir=args.output_dir
+        output_dir=args.output_dir,
+        prefix=args.prefix
     )
 
     print(f"\n{'='*60}")

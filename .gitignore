@@ -1,0 +1,45 @@
+# ── Python ──────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+
+# ── Virtual environments ────────────────────────────────────────
+.venv/
+venv/
+env/
+
+# ── Secrets / local config ──────────────────────────────────────
+.env
+*.local.env
+
+# ── Runtime database ────────────────────────────────────────────
+# Created and seeded automatically from data/disease_db.json on first run.
+database/*.db
+database/*.db-wal
+database/*.db-shm
+
+# ── Transient uploads ───────────────────────────────────────────
+# Images are deleted immediately after inference; the folder must exist.
+static/uploads/*
+!static/uploads/.gitkeep
+
+# ── Training data ───────────────────────────────────────────────
+# Fetch separately — see "Training the model" in README.md.
+rice_dataset/
+
+# ── Model artifacts ─────────────────────────────────────────────
+# Too large for git (rice_vgg16.keras is ~115 MB). Ship these through an
+# artifact store or release pipeline, per the Deployment section of the
+# README. The small JSON artifacts ARE tracked, so the class map stays in
+# version control alongside the code that depends on it.
+models/weights/*.keras
+models/weights/*.h5
+models/weights/*.pkl
+
+# ── OS / editor cruft ───────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/

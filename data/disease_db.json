@@ -1,0 +1,254 @@
+{
+  "rice": {
+    "diseases": [
+      {
+        "id": "bacterial_leaf_blight",
+        "name": "Bacterial Leaf Blight",
+        "pathogen": "Xanthomonas oryzae pv. oryzae",
+        "severity": "High",
+        "confidence_range": [
+          60,
+          92
+        ],
+        "symptoms": "Water-soaked to yellowish stripes on leaf margins that turn white to yellow; seedling wilting (kresek symptom) in severe cases.",
+        "treatment": [
+          "Apply copper-based bactericides: Copper oxychloride at 3 g/L water",
+          "Use Streptomycin sulfate 90% + Tetracycline 10% at 1 g per 10L",
+          "Remove and destroy severely infected plant material",
+          "Drain fields and avoid irrigation during active outbreak"
+        ],
+        "prevention": [
+          "Plant resistant varieties: IRBB series, IR64, MR219",
+          "Avoid physical injury to plants during transplanting",
+          "Use balanced NPK fertilization \u2014 excess nitrogen worsens susceptibility",
+          "Practice field sanitation: remove stubble and crop debris",
+          "Avoid waterlogging and deep flooding in susceptible varieties"
+        ],
+        "color": "#f39c12"
+      },
+      {
+        "id": "brown_spot",
+        "name": "Brown Spot",
+        "pathogen": "Cochliobolus miyabeanus",
+        "severity": "Medium",
+        "confidence_range": [
+          55,
+          88
+        ],
+        "symptoms": "Oval to circular brown spots (1\u201314 mm) with yellow halos on leaves. Grain discoloration (pecky rice) reduces market value significantly.",
+        "treatment": [
+          "Apply Mancozeb 75 WP (2.5 g/L) or Propiconazole 25 EC (1 mL/L)",
+          "Use Iprodione 50 WP (1.5 g/L) for moderate-severe infections",
+          "Seed treatment with Carboxin + Thiram at 2 g/kg seed",
+          "Foliar spray at tillering and again at panicle initiation stages"
+        ],
+        "prevention": [
+          "Maintain adequate soil potassium and silicon \u2014 deficiency worsens susceptibility",
+          "Use certified, treated seeds from reputable source",
+          "Avoid water stress, especially during grain filling stage",
+          "Apply organic matter (compost) to improve soil nutrient retention",
+          "Correct soil pH to 5.5\u20136.5 to maximize nutrient availability"
+        ],
+        "color": "#8e44ad"
+      },
+      {
+        "id": "healthy",
+        "name": "Healthy Plant",
+        "pathogen": "None",
+        "severity": "None",
+        "confidence_range": [
+          80,
+          99
+        ],
+        "symptoms": "Vigorous green growth, absence of lesions, spots, or discoloration. Panicles develop normally with proper grain filling.",
+        "treatment": [
+          "No treatment required",
+          "Continue standard monitoring protocols"
+        ],
+        "prevention": [
+          "Maintain balanced fertilization",
+          "Ensure proper water management based on growth stage",
+          "Keep fields free of weeds to reduce competition",
+          "Regularly scout for early signs of pests or diseases"
+        ],
+        "color": "#27ae60"
+      },
+      {
+        "id": "leaf_blast",
+        "name": "Leaf Blast",
+        "pathogen": "Magnaporthe oryzae",
+        "severity": "High",
+        "confidence_range": [
+          65,
+          95
+        ],
+        "symptoms": "Diamond-shaped lesions with gray or white centers and dark brown borders on leaves, nodes, and panicles. Can cause neck rot and total panicle loss.",
+        "treatment": [
+          "Apply Tricyclazole (0.6 g/L) or Isoprothiolane (1.5 mL/L) immediately",
+          "Spray Azoxystrobin 23 SC (1 mL/L) for systemic protection",
+          "Repeat application after 10\u201314 days if disease pressure is high",
+          "Drain fields for 3\u20135 days to reduce leaf wetness and humidity",
+          "Remove and destroy all infected debris after harvest"
+        ],
+        "prevention": [
+          "Plant blast-resistant varieties: IR64, IRRI 6, MR219, Ciherang",
+          "Avoid excessive nitrogen \u2014 split applications instead of single large dose",
+          "Maintain proper plant spacing (20\u00d720 cm) for air circulation",
+          "Use certified disease-free seeds and seed treatment",
+          "Apply silicon fertilizer to strengthen cell walls against fungal penetration"
+        ],
+        "color": "#e74c3c"
+      },
+      {
+        "id": "leaf_scald",
+        "name": "Leaf Scald",
+        "pathogen": "Microdochium oryzae",
+        "severity": "Medium",
+        "confidence_range": [
+          50,
+          85
+        ],
+        "symptoms": "Zonate lesions that start at the leaf tips or edges and spread downwards, often appearing as alternating light and dark bands (scalded look).",
+        "treatment": [
+          "Apply Propiconazole 25 EC (1 mL/L) or Hexaconazole 5 SC (2 mL/L)",
+          "Treat seeds with Captan or Thiram before sowing",
+          "Foliar applications during late tillering to booting stages if symptoms appear"
+        ],
+        "prevention": [
+          "Use clean, pathogen-free seeds",
+          "Avoid excessive application of nitrogen fertilizers",
+          "Destroy crop residues after harvest to reduce overwintering fungi",
+          "Plant at wider spacing to improve canopy ventilation"
+        ],
+        "color": "#d35400"
+      },
+      {
+        "id": "narrow_brown_spot",
+        "name": "Narrow Brown Leaf Spot",
+        "pathogen": "Cercospora janseana",
+        "severity": "Low to Medium",
+        "confidence_range": [
+          60,
+          88
+        ],
+        "symptoms": "Short, linear, narrow brown lesions running parallel to the leaf veins. Often appears late in the season.",
+        "treatment": [
+          "Apply Propiconazole 25 EC (1 mL/L) at the booting and heading stages",
+          "Apply a foliar fungicide if the disease pressure is unusually high early in the season"
+        ],
+        "prevention": [
+          "Use resistant or tolerant rice varieties",
+          "Plant early to avoid the peak disease pressure later in the season",
+          "Maintain proper soil fertility; potassium deficiency can exacerbate symptoms"
+        ],
+        "color": "#a0522d"
+      },
+      {
+        "id": "neck_blast",
+        "name": "Neck Blast",
+        "pathogen": "Magnaporthe oryzae",
+        "severity": "Critical",
+        "confidence_range": [
+          70,
+          96
+        ],
+        "symptoms": "Brown to black lesions form on the neck of the panicle, causing it to weaken and break over ('blanking' or 'whiteheads'). Complete loss of the panicle is common.",
+        "treatment": [
+          "Apply Tricyclazole 75 WP (0.6 g/L) immediately at late booting to early heading",
+          "Application must occur before the panicle fully emerges for maximum efficacy",
+          "Use Azoxystrobin + Difenoconazole for broad-spectrum control if applied preventatively"
+        ],
+        "prevention": [
+          "Plant blast-resistant varieties suited for your region",
+          "Avoid late planting to escape highly favorable weather for the fungus",
+          "Do not over-apply nitrogen fertilizers, especially at panicle initiation",
+          "Manage water levels to avoid drought stress during the reproductive phase"
+        ],
+        "color": "#c0392b"
+      },
+      {
+        "id": "rice_hispa",
+        "name": "Rice Hispa",
+        "pathogen": "Dicladispa armigera (Insect Pest)",
+        "severity": "Medium to High",
+        "confidence_range": [
+          65,
+          92
+        ],
+        "symptoms": "Adults scrape the upper surface of leaves, leaving white parallel streaks. Grubs mine into the leaf tissue, causing irregular translucent white patches. Leaves may eventually wither.",
+        "treatment": [
+          "Spray Chlorpyrifos 20 EC (2.5 mL/L) or Quinalphos 25 EC (2 mL/L)",
+          "Apply Cypermethrin 10 EC (1 mL/L) for heavy adult infestations",
+          "Sweep nets can be used physically to collect and destroy adult beetles"
+        ],
+        "prevention": [
+          "Clip the top 2-3 cm of leaves before transplanting to remove eggs",
+          "Avoid excessive nitrogen which attracts the pest",
+          "Maintain weed-free bunds as weeds serve as alternate hosts",
+          "Encourage natural predators like spiders and eulophid wasps"
+        ],
+        "color": "#34495e"
+      },
+      {
+        "id": "sheath_blight",
+        "name": "Sheath Blight",
+        "pathogen": "Rhizoctonia solani",
+        "severity": "High",
+        "confidence_range": [
+          70,
+          94
+        ],
+        "symptoms": "Oval, greenish-gray, water-soaked spots on leaf sheaths near the water line. Lesions expand and develop a bleached center with a dark brown border, moving upward.",
+        "treatment": [
+          "Apply Validamycin 3 L (2 mL/L) or Hexaconazole 5 SC (2 mL/L)",
+          "Spray targeting the base of the plant where symptoms originate",
+          "Apply fungicides at the panicle initiation or booting stages if disease is progressing"
+        ],
+        "prevention": [
+          "Use wider plant spacing to reduce canopy humidity",
+          "Avoid high nitrogen rates and dense crop stands",
+          "Manage weeds on bunds that may harbor the fungus",
+          "Deep plow fields after harvest to bury the sclerotia (survival structures)"
+        ],
+        "color": "#16a085"
+      },
+      {
+        "id": "tungro",
+        "name": "Rice Tungro Disease",
+        "pathogen": "Rice Tungro Spherical Virus (RTSV) + Rice Tungro Bacilliform Virus (RTBV)",
+        "severity": "High",
+        "confidence_range": [
+          60,
+          90
+        ],
+        "symptoms": "Yellow-orange leaf discoloration starting from the tip; stunted plant growth; reduced tillering; panicles may be absent or sterile. Often mistaken for nitrogen deficiency.",
+        "treatment": [
+          "No direct cure for viral infection once established",
+          "Control green leafhopper vector: Buprofezin 25 WP (1 g/L) or Imidacloprid 17.8 SL (0.3 mL/L)",
+          "Remove and destroy infected plants promptly to reduce inoculum source",
+          "Apply carbofuran granules at transplanting to suppress leafhopper early",
+          "Avoid replanting in fields with active tungro outbreak for that season"
+        ],
+        "prevention": [
+          "Plant tungro-resistant varieties: TKM6, IR36, IR64, Matatag 9",
+          "Synchronize planting with neighboring farms to break leafhopper cycle",
+          "Use yellow sticky traps (25/ha) to monitor leafhopper populations",
+          "Avoid planting near ratoon rice or old infected fields",
+          "Maintain clean bunds and field borders to eliminate leafhopper refuges"
+        ],
+        "color": "#e67e22"
+      }
+    ],
+    "food_security": {
+      "global_production_mt": 520,
+      "countries_dependent": 3500000000,
+      "caloric_contribution_pct": 21,
+      "annual_loss_pct": 30,
+      "annual_loss_billion_usd": 75,
+      "key_stat": "Rice feeds more than half of the world's population",
+      "region": "Asia (90% of production)",
+      "yield_potential_t_ha": 10,
+      "average_yield_t_ha": 4.5
+    }
+  }
+}

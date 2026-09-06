@@ -1,0 +1,22 @@
+# ── Web framework ──────────────────────────────────────────────
+flask>=3.0.0
+werkzeug>=3.0.0
+
+# ── ML core ────────────────────────────────────────────────────
+tensorflow>=2.13.0
+numpy>=1.24.0
+Pillow>=10.0.0
+
+# ── Grad-CAM colormap ────────────────────────────────────────────
+matplotlib>=3.7.0
+
+# ── OOD detector (PCA + GaussianMixture) — needed at runtime to
+#    unpickle and score against the fitted detector, not just to
+#    train it ──────────────────────────────────────────────────
+scikit-learn>=1.3.0
+
+# ── Training utilities (training-time only, not needed to run the app) ──
+seaborn>=0.12.0
+
+# ── Optional dataset download ──────────────────────────────────
+# kaggle>=1.5.0            # pip install kaggle  (needs ~/.kaggle/kaggle.json)

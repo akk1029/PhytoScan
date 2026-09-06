@@ -1,0 +1,34 @@
+{
+  "crop": "rice",
+  "dataset": "loki4514/rice-leaf-diseases-detection",
+  "num_classes": 10,
+  "class_index_to_disease_id": {
+    "0": "bacterial_leaf_blight",
+    "1": "brown_spot",
+    "2": "healthy",
+    "3": "leaf_blast",
+    "4": "leaf_scald",
+    "5": "narrow_brown_spot",
+    "6": "neck_blast",
+    "7": "rice_hispa",
+    "8": "sheath_blight",
+    "9": "tungro"
+  },
+  "img_size": [
+    224,
+    224
+  ],
+  "batch_size": 32,
+  "epochs_phase1": 10,
+  "epochs_phase2": 20,
+  "test_accuracy_pct": 95.35,
+  "test_loss": 0.1378,
+  "gpu_devices_used": [
+    "/physical_device:GPU:0"
+  ],
+  "mixed_precision": "float16",
+  "model_files": {
+    "keras": "./models/weights\\rice_vgg16.keras",
+    "h5": "./models/weights\\rice_vgg16.h5"
+  }
+}

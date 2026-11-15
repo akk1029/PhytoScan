@@ -1,0 +1,357 @@
+{
+  "generated_at": "2026-11-15T00:55:59+00:00",
+  "dataset": "C:\\Users\\aungk\\Downloads\\rice_dataset",
+  "test_images": 3422,
+  "results": [
+    {
+      "key": "resnet50",
+      "label": "ResNet50 (transfer learning)",
+      "test_images": 3422,
+      "params": 24114826,
+      "total_seconds": 72.23,
+      "ms_per_image": 21.11,
+      "gradcam_available": null,
+      "accuracy_pct": 98.22,
+      "macro_f1": 0.9833,
+      "weighted_f1": 0.9821,
+      "macro_precision": 0.9839,
+      "macro_recall": 0.9831,
+      "per_class": {
+        "bacterial_leaf_blight": {
+          "disease_id": "bacterial_leaf_blight",
+          "precision": 1.0,
+          "recall": 0.9973,
+          "f1": 0.9987,
+          "support": 376
+        },
+        "brown_spot": {
+          "disease_id": "brown_spot",
+          "precision": 0.9261,
+          "recall": 0.9895,
+          "f1": 0.9567,
+          "support": 380
+        },
+        "healthy": {
+          "disease_id": "healthy",
+          "precision": 0.9897,
+          "recall": 0.9847,
+          "f1": 0.9872,
+          "support": 391
+        },
+        "leaf_blast": {
+          "disease_id": "leaf_blast",
+          "precision": 0.9647,
+          "recall": 0.9061,
+          "f1": 0.9345,
+          "support": 362
+        },
+        "leaf_scald": {
+          "disease_id": "leaf_scald",
+          "precision": 0.9948,
+          "recall": 0.987,
+          "f1": 0.9909,
+          "support": 386
+        },
+        "narrow_brown_spot": {
+          "disease_id": "narrow_brown_spot",
+          "precision": 0.974,
+          "recall": 0.9791,
+          "f1": 0.9765,
+          "support": 382
+        },
+        "neck_blast": {
+          "disease_id": "neck_blast",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 322
+        },
+        "rice_hispa": {
+          "disease_id": "rice_hispa",
+          "precision": 1.0,
+          "recall": 0.9911,
+          "f1": 0.9955,
+          "support": 225
+        },
+        "sheath_blight": {
+          "disease_id": "sheath_blight",
+          "precision": 0.9897,
+          "recall": 0.9965,
+          "f1": 0.9931,
+          "support": 288
+        },
+        "tungro": {
+          "disease_id": "tungro",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 310
+        }
+      }
+    },
+    {
+      "key": "vgg16",
+      "label": "VGG16 (transfer learning)",
+      "test_images": 3422,
+      "params": 15111242,
+      "total_seconds": 80.57,
+      "ms_per_image": 23.55,
+      "gradcam_available": null,
+      "accuracy_pct": 95.35,
+      "macro_f1": 0.9566,
+      "weighted_f1": 0.9534,
+      "macro_precision": 0.9568,
+      "macro_recall": 0.9566,
+      "per_class": {
+        "bacterial_leaf_blight": {
+          "disease_id": "bacterial_leaf_blight",
+          "precision": 0.9895,
+          "recall": 1.0,
+          "f1": 0.9947,
+          "support": 376
+        },
+        "brown_spot": {
+          "disease_id": "brown_spot",
+          "precision": 0.9003,
+          "recall": 0.8789,
+          "f1": 0.8895,
+          "support": 380
+        },
+        "healthy": {
+          "disease_id": "healthy",
+          "precision": 0.9494,
+          "recall": 0.9591,
+          "f1": 0.9542,
+          "support": 391
+        },
+        "leaf_blast": {
+          "disease_id": "leaf_blast",
+          "precision": 0.8659,
+          "recall": 0.8564,
+          "f1": 0.8611,
+          "support": 362
+        },
+        "leaf_scald": {
+          "disease_id": "leaf_scald",
+          "precision": 0.9765,
+          "recall": 0.9689,
+          "f1": 0.9727,
+          "support": 386
+        },
+        "narrow_brown_spot": {
+          "disease_id": "narrow_brown_spot",
+          "precision": 0.9215,
+          "recall": 0.9529,
+          "f1": 0.9369,
+          "support": 382
+        },
+        "neck_blast": {
+          "disease_id": "neck_blast",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 322
+        },
+        "rice_hispa": {
+          "disease_id": "rice_hispa",
+          "precision": 0.9956,
+          "recall": 0.9956,
+          "f1": 0.9956,
+          "support": 225
+        },
+        "sheath_blight": {
+          "disease_id": "sheath_blight",
+          "precision": 0.9726,
+          "recall": 0.9861,
+          "f1": 0.9793,
+          "support": 288
+        },
+        "tungro": {
+          "disease_id": "tungro",
+          "precision": 0.9967,
+          "recall": 0.9677,
+          "f1": 0.982,
+          "support": 310
+        }
+      }
+    },
+    {
+      "key": "simple_cnn",
+      "label": "Simple CNN (from scratch)",
+      "test_images": 3422,
+      "params": 1244458,
+      "total_seconds": 73.58,
+      "ms_per_image": 21.5,
+      "gradcam_available": null,
+      "accuracy_pct": 94.97,
+      "macro_f1": 0.9501,
+      "weighted_f1": 0.9497,
+      "macro_precision": 0.9506,
+      "macro_recall": 0.95,
+      "per_class": {
+        "bacterial_leaf_blight": {
+          "disease_id": "bacterial_leaf_blight",
+          "precision": 0.9947,
+          "recall": 0.9973,
+          "f1": 0.996,
+          "support": 376
+        },
+        "brown_spot": {
+          "disease_id": "brown_spot",
+          "precision": 0.8878,
+          "recall": 0.9158,
+          "f1": 0.9016,
+          "support": 380
+        },
+        "healthy": {
+          "disease_id": "healthy",
+          "precision": 0.9566,
+          "recall": 0.9591,
+          "f1": 0.9579,
+          "support": 391
+        },
+        "leaf_blast": {
+          "disease_id": "leaf_blast",
+          "precision": 0.8743,
+          "recall": 0.884,
+          "f1": 0.8791,
+          "support": 362
+        },
+        "leaf_scald": {
+          "disease_id": "leaf_scald",
+          "precision": 0.9524,
+          "recall": 0.9845,
+          "f1": 0.9682,
+          "support": 386
+        },
+        "narrow_brown_spot": {
+          "disease_id": "narrow_brown_spot",
+          "precision": 0.9609,
+          "recall": 0.9005,
+          "f1": 0.9297,
+          "support": 382
+        },
+        "neck_blast": {
+          "disease_id": "neck_blast",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 322
+        },
+        "rice_hispa": {
+          "disease_id": "rice_hispa",
+          "precision": 0.9258,
+          "recall": 0.9422,
+          "f1": 0.9339,
+          "support": 225
+        },
+        "sheath_blight": {
+          "disease_id": "sheath_blight",
+          "precision": 0.9565,
+          "recall": 0.9167,
+          "f1": 0.9362,
+          "support": 288
+        },
+        "tungro": {
+          "disease_id": "tungro",
+          "precision": 0.9968,
+          "recall": 1.0,
+          "f1": 0.9984,
+          "support": 310
+        }
+      }
+    },
+    {
+      "key": "mobilenetv2",
+      "label": "MobileNetV2 (transfer learning)",
+      "test_images": 3422,
+      "params": 2588490,
+      "total_seconds": 72.45,
+      "ms_per_image": 21.17,
+      "gradcam_available": null,
+      "accuracy_pct": 93.22,
+      "macro_f1": 0.935,
+      "weighted_f1": 0.9323,
+      "macro_precision": 0.9363,
+      "macro_recall": 0.9351,
+      "per_class": {
+        "bacterial_leaf_blight": {
+          "disease_id": "bacterial_leaf_blight",
+          "precision": 0.9136,
+          "recall": 0.984,
+          "f1": 0.9475,
+          "support": 376
+        },
+        "brown_spot": {
+          "disease_id": "brown_spot",
+          "precision": 0.9251,
+          "recall": 0.8447,
+          "f1": 0.8831,
+          "support": 380
+        },
+        "healthy": {
+          "disease_id": "healthy",
+          "precision": 0.9655,
+          "recall": 0.9309,
+          "f1": 0.9479,
+          "support": 391
+        },
+        "leaf_blast": {
+          "disease_id": "leaf_blast",
+          "precision": 0.787,
+          "recall": 0.8674,
+          "f1": 0.8252,
+          "support": 362
+        },
+        "leaf_scald": {
+          "disease_id": "leaf_scald",
+          "precision": 0.9499,
+          "recall": 0.9819,
+          "f1": 0.9656,
+          "support": 386
+        },
+        "narrow_brown_spot": {
+          "disease_id": "narrow_brown_spot",
+          "precision": 0.9213,
+          "recall": 0.8586,
+          "f1": 0.8889,
+          "support": 382
+        },
+        "neck_blast": {
+          "disease_id": "neck_blast",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 322
+        },
+        "rice_hispa": {
+          "disease_id": "rice_hispa",
+          "precision": 0.9389,
+          "recall": 0.9556,
+          "f1": 0.9471,
+          "support": 225
+        },
+        "sheath_blight": {
+          "disease_id": "sheath_blight",
+          "precision": 0.9679,
+          "recall": 0.941,
+          "f1": 0.9542,
+          "support": 288
+        },
+        "tungro": {
+          "disease_id": "tungro",
+          "precision": 0.9935,
+          "recall": 0.9871,
+          "f1": 0.9903,
+          "support": 310
+        }
+      }
+    }
+  ],
+  "summary": {
+    "most_accurate": "resnet50",
+    "best_macro_f1": "resnet50",
+    "fastest": "resnet50",
+    "smallest": "simple_cnn"
+  }
+}

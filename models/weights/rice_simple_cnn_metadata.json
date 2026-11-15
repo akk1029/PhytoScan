@@ -1,0 +1,111 @@
+{
+  "crop": "rice",
+  "architecture": "simple_cnn",
+  "transfer_learning": false,
+  "dataset": "loki4514/rice-leaf-diseases-detection",
+  "num_classes": 10,
+  "class_index_to_disease_id": {
+    "0": "bacterial_leaf_blight",
+    "1": "brown_spot",
+    "2": "healthy",
+    "3": "leaf_blast",
+    "4": "leaf_scald",
+    "5": "narrow_brown_spot",
+    "6": "neck_blast",
+    "7": "rice_hispa",
+    "8": "sheath_blight",
+    "9": "tungro"
+  },
+  "img_size": [
+    224,
+    224
+  ],
+  "batch_size": 32,
+  "epochs_phase1": 10,
+  "epochs_phase2": 20,
+  "total_params": 1244458,
+  "train_seconds": 11265.0,
+  "test_accuracy_pct": 94.97,
+  "test_loss": 0.1448,
+  "per_class": {
+    "bacterial_leaf_blight": {
+      "precision": 0.9946949602122016,
+      "recall": 0.9973404255319149,
+      "f1-score": 0.9960159362549801,
+      "support": 376.0
+    },
+    "brown_spot": {
+      "precision": 0.8877551020408163,
+      "recall": 0.9157894736842105,
+      "f1-score": 0.9015544041450777,
+      "support": 380.0
+    },
+    "healthy": {
+      "precision": 0.9566326530612245,
+      "recall": 0.959079283887468,
+      "f1-score": 0.9578544061302682,
+      "support": 391.0
+    },
+    "leaf_blast": {
+      "precision": 0.8743169398907104,
+      "recall": 0.8839779005524862,
+      "f1-score": 0.8791208791208791,
+      "support": 362.0
+    },
+    "leaf_scald": {
+      "precision": 0.9523809523809523,
+      "recall": 0.9844559585492227,
+      "f1-score": 0.9681528662420382,
+      "support": 386.0
+    },
+    "narrow_brown_spot": {
+      "precision": 0.9608938547486033,
+      "recall": 0.900523560209424,
+      "f1-score": 0.9297297297297298,
+      "support": 382.0
+    },
+    "neck_blast": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 322.0
+    },
+    "rice_hispa": {
+      "precision": 0.925764192139738,
+      "recall": 0.9422222222222222,
+      "f1-score": 0.933920704845815,
+      "support": 225.0
+    },
+    "sheath_blight": {
+      "precision": 0.9565217391304348,
+      "recall": 0.9166666666666666,
+      "f1-score": 0.9361702127659575,
+      "support": 288.0
+    },
+    "tungro": {
+      "precision": 0.9967845659163987,
+      "recall": 1.0,
+      "f1-score": 0.998389694041868,
+      "support": 310.0
+    },
+    "accuracy": 0.9497369959088252,
+    "macro avg": {
+      "precision": 0.950574495952108,
+      "recall": 0.9500055491303614,
+      "f1-score": 0.9500908833276615,
+      "support": 3422.0
+    },
+    "weighted avg": {
+      "precision": 0.9501336245092863,
+      "recall": 0.9497369959088252,
+      "f1-score": 0.9497280084137235,
+      "support": 3422.0
+    }
+  },
+  "gpu_devices_used": [
+    "/physical_device:GPU:0"
+  ],
+  "model_files": {
+    "keras": "./models/weights\\rice_simple_cnn.keras"
+  }
+}

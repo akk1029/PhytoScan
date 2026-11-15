@@ -50,6 +50,15 @@ from PIL import Image
 try:
     import tensorflow as tf
     TF_AVAILABLE = True
+    # Imported for its side effect: registering BackbonePreprocess with Keras
+    # so a saved baseline model that embeds it can be deserialized here.
+    try:
+        import sys as _sys
+        _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        import rice_layers  # noqa: F401
+    except Exception as _exc:
+        print(f"[PhytoScan] note: rice_layers not importable ({_exc}); "
+              f"models using BackbonePreprocess may fail to load")
 except ImportError:
     tf = None
     TF_AVAILABLE = False

@@ -76,6 +76,7 @@ from rice_common import (
     setup_gpu, print_gpu_memory,
     validate_dataset, build_generators, save_class_indices,
 )
+from rice_layers import BackbonePreprocess, PREPROCESS_MODE
 
 try:
     from sklearn.metrics import classification_report, confusion_matrix
@@ -158,7 +159,13 @@ def build_pretrained(arch: str, num_classes: int):
     base.trainable = False
 
     inputs = layers.Input(shape=(*IMG_SIZE, 3))
-    x = base(inputs, training=False)
+    # The shared data pipeline emits [0,1] for every model. Convert to the
+    # range THIS backbone was pre-trained on, inside the model, so the
+    # pipeline stays identical across architectures while no backbone is
+    # fed a distribution its frozen filters have never seen. See
+    # rice_layers.BackbonePreprocess for why this is a fairness issue.
+    x = BackbonePreprocess(mode=PREPROCESS_MODE[arch], name='preprocess')(inputs)
+    x = base(x, training=False)
     x = layers.GlobalAveragePooling2D()(x)
     x = layers.Dropout(0.5)(x)
     x = layers.Dense(256, activation='relu', name='features')(x)
@@ -238,7 +245,23 @@ def run_training(arch, data_dir, output_dir, batch_size,
         base.trainable = True
         for layer in base.layers[:-n_unfreeze]:
             layer.trainable = False
+
+        # BatchNormalization stays frozen even inside the unfrozen block.
+        # Updating BN running statistics from small fine-tuning batches is a
+        # well-known way to destabilise a pretrained ResNet/MobileNet, and it
+        # would penalise exactly the architectures being compared against
+        # VGG16 (which has no BN layers at all) for a reason unrelated to
+        # the architecture itself.
+        frozen_bn = 0
+        for layer in base.layers:
+            if isinstance(layer, layers.BatchNormalization):
+                layer.trainable = False
+                frozen_bn += 1
+
+        trainable_layers = sum(1 for l in base.layers if l.trainable)
         print(f"\n  Unfroze the top {n_unfreeze} layers of the {arch} base")
+        print(f"  Kept {frozen_bn} BatchNormalization layers frozen "
+              f"({trainable_layers} base layers trainable)")
     else:
         print("\n  From-scratch CNN: continuing at a lower learning rate")
 

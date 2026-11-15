@@ -49,6 +49,12 @@ from tensorflow.keras.preprocessing.image import ImageDataGenerator
 from sklearn.decomposition import PCA
 from sklearn.mixture import GaussianMixture
 
+# Imported for its side effect: registers BackbonePreprocess with Keras.
+# MobileNetV2 and ResNet50 models embed that layer, and load_model() fails
+# with "Unknown layer: phytoscan>BackbonePreprocess" unless it is registered.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rice_layers  # noqa: F401,E402
+
 
 IMG_SIZE   = (224, 224)
 BATCH_SIZE = 32

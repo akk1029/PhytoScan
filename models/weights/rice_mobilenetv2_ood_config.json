@@ -1,10 +1,15 @@
 {
-  "threshold": -65.25985327230296,
+  "threshold": -77.51677856445312,
   "percentile": 5,
   "n_pca": 64,
   "n_gmm": 10,
   "feature_dim": 256,
-  "n_train": 15023,
-  "ll_mean": -36.46094155358456,
-  "ll_std": 15.907538151023697
+  "n_train": 12020,
+  "n_calibration": 3003,
+  "ll_mean": -38.18946838378906,
+  "ll_std": 21.22705841064453,
+  "calibrated_on": "validation",
+  "interpolation": "lanczos",
+  "feature_layer": "features",
+  "feature_source": "head"
 }

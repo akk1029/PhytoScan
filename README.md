@@ -42,8 +42,10 @@ image on disk after the diagnosis is produced.
 - **Out-of-distribution (OOD) rejection.** Uploaded images that don't look like
   rice leaves (a selfie, a different crop, a random object) are detected and
   rejected *before* classification, using a PCA + Gaussian Mixture Model density
-  estimate over the network's penultimate feature space. This needs no non-rice
-  images at training time.
+  estimate over the network's feature space (pooled backbone features or the
+  256-d pre-softmax layer, chosen per model). This needs no non-rice images at
+  training time. See [how well the shipped detectors work](#how-well-the-shipped-detectors-work)
+  for its limits.
 - **Grad-CAM explainability.** Every prediction comes with a heatmap overlay
   (Gradient-weighted Class Activation Mapping over VGG16's last convolutional
   layer) highlighting the leaf regions that influenced the decision.
@@ -84,8 +86,10 @@ A single `/analyze` request flows through the following stages:
 2. **Secure upload** (`handle_upload` in `app.py`) — the file is saved under a
    random temp name, SHA-256 hashed, deduplicated against the `uploads` table,
    and given a sanitized final name.
-3. **Inference** (`models/model_loader.py`) — `VGG16Classifier.predict()`:
-   - extracts a 256-d feature vector from the penultimate Dense layer;
+3. **Inference** (`models/model_loader.py`) — `RiceClassifier.predict()` on the
+   model the user selected:
+   - extracts a feature vector from whichever layer that model's OOD detector
+     was built on;
    - runs the **OOD gate** — if the image scores below the GMM likelihood
      threshold, an `OODRejection` is raised and the request returns HTTP 422
      *before any scan record is written*;
@@ -369,32 +373,70 @@ Written to `--output_dir` (default `models/weights/`):
 After training, run [build_ood_detector.py](build_ood_detector.py) **once** to
 build the out-of-distribution detector that lets the app reject non-rice images.
 
-```bash
-python build_ood_detector.py --data_dir ./rice_dataset
+The detectors currently shipped were built with these commands:
 
-# Optional: stricter/looser rejection via the threshold percentile
-python build_ood_detector.py --data_dir ./rice_dataset --threshold_percentile 5
+```bash
+D=./rice_dataset
+python build_ood_detector.py --data_dir $D --feature_source backbone   # VGG16
+python build_ood_detector.py --data_dir $D --feature_source backbone \
+    --model_path ./models/weights/rice_simple_cnn.keras  --prefix rice_simple_cnn
+python build_ood_detector.py --data_dir $D --feature_source head \
+    --model_path ./models/weights/rice_mobilenetv2.keras --prefix rice_mobilenetv2
+# ResNet50 still uses its original head-feature detector — see below.
 ```
 
 How it works:
 
-1. Loads the trained VGG16 model and exposes its 256-d penultimate layer as a
-   feature extractor.
-2. Extracts feature vectors for every training image (rice leaves cluster
-   tightly in this space; unrelated images land far away).
-3. Fits a **PCA** to compress 256-d → 64-d (retaining ~95% variance).
+1. Loads the trained model and reads a feature vector from one of its layers —
+   `--feature_source backbone` (the pooled output of the pretrained backbone,
+   general-purpose ImageNet features) or `head` (the 256-d layer before the
+   softmax). The detector records which layer it used, and the app reads the
+   same one.
+2. Extracts feature vectors for the training split (resized with LANCZOS, the
+   same resampling the app uses at inference).
+3. Fits a **PCA** to compress them to 64-d.
 4. Fits a **Gaussian Mixture Model** (one component per class by default) on the
    compressed vectors.
-5. Sets a **rejection threshold** at the Nth percentile of training
-   log-likelihoods. At inference, images scoring below it are flagged OOD.
+5. Sets a **rejection threshold** at the Nth percentile of log-likelihoods on
+   the **held-out validation split** — not the images the GMM was fitted to,
+   which score optimistically high and would make the real false-rejection
+   rate several times the nominal N%. At inference, images scoring below it
+   are flagged OOD.
 
 | Flag                     | Default                             | Meaning                                                            |
 | ------------------------ | ----------------------------------- | ------------------------------------------------------------------ |
 | `--data_dir`             | `./rice_dataset`                    | Dataset root with `train/`.                                        |
 | `--model_path`           | `./models/weights/rice_vgg16.keras` | Trained model to extract features from.                            |
 | `--output_dir`           | `./models/weights`                  | Where the detector is saved.                                       |
+| `--feature_source`       | `backbone`                          | `backbone` (pooled backbone features) or `head` (256-d pre-softmax layer). Which works better depends on the model — see the table below. |
 | `--n_components`         | `10`                                | GMM components — use one per disease class.                        |
-| `--threshold_percentile` | `5`                                 | Lower = stricter rejection (fewer OOD slip through, more false rejects of real rice). |
+| `--threshold_percentile` | `5`                                 | Roughly the % of genuine rice images that will be wrongly rejected. **Higher = stricter** (rejects more non-rice, but also more real rice); lower = more lenient. |
+
+### How well the shipped detectors work
+
+Measured through the app's own inference path on 300 held-out rice test
+images, 14 real-world rice photos from the web, and 54 non-rice images
+(screenshots, charts, wallpapers, a corn photo, an app icon):
+
+| Model | Features | Rice test passed | Real-world rice passed | Screenshots rejected | Charts rejected | Wallpapers rejected | AUROC |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| VGG16 | backbone | 97% | 36% | 100% | 100% | 78% | 0.970 |
+| Simple CNN | backbone | 97% | 36% | 100% | 100% | 97% | 0.995 |
+| MobileNetV2 | head | 97% | 64% | 100% | 100% | 78% | 0.973 |
+| ResNet50 | head (original) | 85% | 43% | 100% | **46%** | 81% | 0.873 |
+
+Three limitations worth knowing:
+
+- **ResNet50's detector is weak.** Neither feature source separates rice from
+  non-rice well for this model (backbone features were *worse*, AUROC 0.891), so
+  it lets roughly half of chart-like images through. The most accurate
+  classifier is the poorest OOD detector here — a known pattern for
+  density-based detectors on highly specialised features.
+- **Every detector rejects most real-world rice photos.** They learn "looks like
+  the training dataset", not "is a rice leaf". Web and field photos of rice
+  differ enough in framing and lighting to fall outside the fitted distribution.
+- **The non-rice set is small** (54 images), so treat these numbers as
+  directional rather than final.
 
 Outputs:
 

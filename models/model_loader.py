@@ -165,10 +165,15 @@ class OODDetector:
         self.threshold = data['threshold']
         self.ll_mean   = data['ll_mean']
         self.ll_std    = data['ll_std']
-        print(f"    OOD detector loaded  (threshold={self.threshold:.2f})")
+        # Which layer the detector was fitted on. Detectors built before this
+        # was recorded used the 256-d head layer, so None means "head".
+        self.feature_layer  = data.get('feature_layer')
+        self.feature_source = data.get('feature_source', 'head')
+        print(f"    OOD detector loaded  (threshold={self.threshold:.2f}, "
+              f"{self.feature_source} features)")
 
     def score(self, feature_vector: np.ndarray) -> dict:
-        """feature_vector : shape (256,) from the penultimate layer."""
+        """feature_vector : 1-D, from the layer this detector was fitted on."""
         vec_pca = self.pca.transform(feature_vector.reshape(1, -1))
         ll      = float(self.gmm.score_samples(vec_pca)[0])
         is_ood  = ll < self.threshold
@@ -269,13 +274,40 @@ class RiceClassifier:
             except (OSError, ValueError):
                 self.metadata = None
 
-        # ── Feature extractor (penultimate layer, for OOD) ─────────────
-        # Prefer an explicitly named 'features' layer; fall back to the
-        # second-to-last layer, which is what the original VGG16 model used.
-        try:
-            feature_layer = self.model.get_layer('features')
-        except (ValueError, KeyError):
-            feature_layer = self.model.layers[-2]
+        # ── OOD detector, per model ───────────────────────────────────
+        # Loaded before the feature extractor, because the detector decides
+        # which layer the extractor must read from.
+        self.ood = None
+        ood_name = spec.get("ood")
+        if ood_name:
+            ood_path = os.path.join(weights_dir, ood_name)
+            if os.path.exists(ood_path):
+                try:
+                    self.ood = OODDetector(ood_path)
+                except Exception as exc:
+                    print(f"    OOD detector  : failed to load ({exc})")
+            else:
+                print(f"    OOD detector  : not found — "
+                      f"run build_ood_detector.py --prefix rice_{self.key} to enable")
+
+        # ── Feature extractor (for OOD scoring) ───────────────────────
+        # Must read the same layer the detector was fitted on: scoring a
+        # 2048-d backbone detector with 256-d head features would be
+        # meaningless. Legacy detectors record no layer and used the head:
+        # an explicitly named 'features' layer, else the second-to-last.
+        feature_layer = None
+        if self.ood is not None and self.ood.feature_layer:
+            try:
+                feature_layer = self.model.get_layer(self.ood.feature_layer)
+            except ValueError:
+                print(f"    OOD detector  : disabled — its layer "
+                      f"'{self.ood.feature_layer}' is not in this model")
+                self.ood = None
+        if feature_layer is None:
+            try:
+                feature_layer = self.model.get_layer('features')
+            except (ValueError, KeyError):
+                feature_layer = self.model.layers[-2]
         self.feature_extractor = tf.keras.Model(
             inputs=self.model.input,
             outputs=feature_layer.output
@@ -289,20 +321,6 @@ class RiceClassifier:
         except Exception as exc:
             print(f"    Grad-CAM      : disabled (setup failed: {exc})")
             self.grad_model = None
-
-        # ── OOD detector, per model ───────────────────────────────────
-        self.ood = None
-        ood_name = spec.get("ood")
-        if ood_name:
-            ood_path = os.path.join(weights_dir, ood_name)
-            if os.path.exists(ood_path):
-                try:
-                    self.ood = OODDetector(ood_path)
-                except Exception as exc:
-                    print(f"    OOD detector  : failed to load ({exc})")
-            else:
-                print(f"    OOD detector  : not found — "
-                      f"run build_ood_detector.py --prefix rice_{self.key} to enable")
 
     # ── Grad-CAM construction ─────────────────────────────────────────
 

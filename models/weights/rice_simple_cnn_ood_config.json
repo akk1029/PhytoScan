@@ -1,10 +1,15 @@
 {
-  "threshold": -40.3058285922691,
+  "threshold": -30.98674716949463,
   "percentile": 5,
   "n_pca": 64,
   "n_gmm": 10,
   "feature_dim": 256,
-  "n_train": 15023,
-  "ll_mean": 19.812638998433634,
-  "ll_std": 37.926445788312634
+  "n_train": 12020,
+  "n_calibration": 3003,
+  "ll_mean": 37.548030853271484,
+  "ll_std": 56.686710357666016,
+  "calibrated_on": "validation",
+  "interpolation": "lanczos",
+  "feature_layer": "global_average_pooling2d",
+  "feature_source": "backbone"
 }

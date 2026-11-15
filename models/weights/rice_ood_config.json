@@ -1,10 +1,15 @@
 {
-  "threshold": 33.448055048423335,
-  "percentile": 25,
+  "threshold": 8.545654773712158,
+  "percentile": 5,
   "n_pca": 64,
   "n_gmm": 10,
-  "feature_dim": 256,
-  "n_train": 15023,
-  "ll_mean": 49.30420746550787,
-  "ll_std": 32.628639465952986
+  "feature_dim": 512,
+  "n_train": 12020,
+  "n_calibration": 3003,
+  "ll_mean": 55.04045486450195,
+  "ll_std": 31.478023529052734,
+  "calibrated_on": "validation",
+  "interpolation": "lanczos",
+  "feature_layer": "global_average_pooling2d",
+  "feature_source": "backbone"
 }

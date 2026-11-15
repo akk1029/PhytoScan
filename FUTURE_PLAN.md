@@ -225,20 +225,25 @@ misreading. Prefer an explicit empty state.
 
 ## 4. ML pipeline — unfinished and undecided
 
-### 🔵 OOD threshold percentile is unresolved
-Documented default and code default are both `5`
-([README.md:340](README.md#L340), [build_ood_detector.py:214](build_ood_detector.py#L214)),
-but the **shipped detector was built at percentile 25**
-([models/weights/rice_ood_config.json](models/weights/rice_ood_config.json)) — five
-times stricter than documented. Nothing records why. Needs: a decision, a
-false-reject / false-accept measurement on held-out rice + non-rice images, and
-docs that match the artifact.
+### ✅ OOD threshold percentile is unresolved
+Resolved 2026-11-15. The VGG16 detector at p25 rejected about 1 in 4 genuine
+rice photos. The likely cause: the build script's help text described the
+percentile backwards ("lower = stricter"; it is the opposite), and that is now
+corrected. All rebuilt detectors use p5, with the threshold set on the held-out
+validation split instead of the images the GMM was fitted to. That raised the
+share of held-out rice let through from 74–92% to 95–98% across models.
 
-### 🟠 OOD detector has never been evaluated against actual OOD data
-The build script fits on rice training features only — by design, no OOD samples
-needed. But there is **no evaluation set** of non-rice images and no measured
-rejection rate. `rice_score` is shown to users as a 0–100 number
-([index.html:730](templates/index.html#L730)) with no calibration behind it.
+### 🟡 OOD detector evaluated — two real weaknesses remain
+Now measured on a labelled set (300 rice test images, 14 real-world rice photos,
+54 non-rice images); results are in the README. Still open:
+- **ResNet50's gate is leaky.** It lets ~54% of chart-style images through, and
+  neither head nor backbone features fix it. The candidate fix is a **shared
+  "is this rice?" gate**: use the best detector (simple CNN backbone, AUROC
+  0.995) for every model, independent of which model classifies.
+- **All detectors reject most real-world rice photos** (36–64% let through).
+  The gate has learned "looks like the Kaggle dataset", not "is rice". Fixing
+  this needs more varied rice photos in training, not a better threshold.
+- The non-rice evaluation set is small (54 images) and should grow.
 
 ### 🟡 Affected-area estimate is an unvalidated heuristic
 `_estimate_affected_area` ([model_loader.py:438-445](models/model_loader.py#L438-L445))

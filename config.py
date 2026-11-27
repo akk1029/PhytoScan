@@ -56,11 +56,11 @@ def _database_url(raw):
 
 
 class Config:
-    APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
+    APP_ENV = (os.environ.get("APP_ENV") or "development").strip().lower()
     IS_PRODUCTION = APP_ENV == "production"
 
     DEBUG = _bool("FLASK_DEBUG", not IS_PRODUCTION) and not IS_PRODUCTION
-    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-insecure-key")
+    SECRET_KEY = os.environ.get("SECRET_KEY") or "dev-only-insecure-key"
 
     # ── Database ──
     SQLALCHEMY_DATABASE_URI = _database_url(os.environ.get("DATABASE_URL"))
@@ -70,7 +70,7 @@ class Config:
     AUTO_MIGRATE = _bool("AUTO_MIGRATE", not IS_PRODUCTION)
 
     # ── Uploads ──
-    UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER", os.path.join(BASE_DIR, "static", "uploads"))
+    UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER") or os.path.join(BASE_DIR, "static", "uploads")
     MAX_UPLOAD_MB = _int("MAX_UPLOAD_MB", 16)
     MAX_CONTENT_LENGTH = MAX_UPLOAD_MB * 1024 * 1024
 
@@ -86,16 +86,43 @@ class Config:
 
     # ── Abuse protection ──
     RATELIMIT_ENABLED = _bool("RATELIMIT_ENABLED", True)
-    RATELIMIT_ANALYZE = os.environ.get("RATELIMIT_ANALYZE", "10 per minute;100 per day")
-    RATELIMIT_DEFAULT = os.environ.get("RATELIMIT_DEFAULT", "300 per minute")
+    RATELIMIT_ANALYZE = os.environ.get("RATELIMIT_ANALYZE") or "10 per minute;100 per day"
+    RATELIMIT_DEFAULT = os.environ.get("RATELIMIT_DEFAULT") or "300 per minute"
     # memory:// is per process. Use redis://… when running more than one instance.
-    RATELIMIT_STORAGE_URI = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
+    RATELIMIT_STORAGE_URI = os.environ.get("RATELIMIT_STORAGE_URI") or "memory://"
     RATELIMIT_HEADERS_ENABLED = True
     # Number of reverse proxies in front of the app (most hosts: 1), so
     # rate limits see the visitor's IP rather than the proxy's.
     TRUSTED_PROXIES = _int("TRUSTED_PROXIES", 1 if IS_PRODUCTION else 0)
 
-    LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
+    RATELIMIT_AUTH = os.environ.get("RATELIMIT_AUTH") or "10 per minute;60 per hour"
+
+    # ── Accounts ──
+    PASSWORD_MIN_LENGTH = _int("PASSWORD_MIN_LENGTH", 10)
+    # Base URL used in emailed links; defaults to the URL of the request.
+    PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = _bool("SESSION_COOKIE_SECURE", IS_PRODUCTION)
+    REMEMBER_COOKIE_HTTPONLY = True
+    REMEMBER_COOKIE_SAMESITE = "Lax"
+    REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
+    REMEMBER_COOKIE_DURATION = 60 * 60 * 24 * _int("REMEMBER_DAYS", 30)
+    WTF_CSRF_TIME_LIMIT = None          # token lives as long as the session
+
+    # ── Kept photos and heatmaps (see storage.py) ──
+    PHOTO_DIR = os.environ.get("PHOTO_DIR") or os.path.join(BASE_DIR, "storage", "photos")
+
+    # ── Email (see mailer.py) ──
+    MAIL_BACKEND = (os.environ.get("MAIL_BACKEND") or "console").strip().lower()
+    MAIL_FROM = os.environ.get("MAIL_FROM") or "PhytoScan <no-reply@localhost>"
+    SMTP_HOST = os.environ.get("SMTP_HOST", "")
+    SMTP_PORT = _int("SMTP_PORT", 587)
+    SMTP_USER = os.environ.get("SMTP_USER", "")
+    SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+    SMTP_STARTTLS = _bool("SMTP_STARTTLS", True)
+
+    LOG_LEVEL = (os.environ.get("LOG_LEVEL") or "INFO").upper()
 
     @classmethod
     def validate(cls) -> None:

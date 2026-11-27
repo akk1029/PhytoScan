@@ -28,3 +28,6 @@ models/weights/*_phase1_best.keras
 models/weights/*_phase2_best.keras
 models/weights/*.h5
 *.ipynb
+
+# Kept scan photos and heatmaps (personal data)
+storage

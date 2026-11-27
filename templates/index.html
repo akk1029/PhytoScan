@@ -6,6 +6,7 @@
 <title>PhytoScan | Rice leaf disease detection</title>
 <meta name="description" content="Upload a photo of a rice leaf to check it for 10 conditions, see where the model looked, and get treatment steps." />
 <meta name="theme-color" content="#1b6b34" />
+<meta name="csrf-token" content="{{ csrf_token() }}" />
 <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/bold/style.css" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -54,6 +55,8 @@
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  /* The hidden attribute always wins over component display rules */
+  [hidden] { display: none !important; }
 
   html { background: #e9ecea; }
   body {
@@ -499,6 +502,68 @@
   .cmp-warn { margin-top: 0.75rem; padding: 0.75rem 0.9rem; border-radius: var(--r-md); background: var(--amber-tint); color: var(--amber-text); font-size: 0.875rem; line-height: 1.5; }
 
   /* ── Footer ── */
+  /* ── Forms (sign-in, account) ── */
+  .field { display: block; margin-bottom: 0.9rem; }
+  .field > span { display: block; font-size: 0.875rem; font-weight: 500; color: var(--ink); margin-bottom: 0.35rem; }
+  .field small { display: block; font-size: 0.8125rem; color: var(--muted); margin-top: 0.3rem; }
+  .input, textarea.input {
+    width: 100%; min-height: var(--btn-h); padding: 0.6rem 0.85rem;
+    background: var(--card); color: var(--ink);
+    border: 1px solid var(--border-strong); border-radius: var(--r-sm);
+    font-family: var(--sans); font-size: 1rem;
+  }
+  textarea.input { min-height: 88px; resize: vertical; line-height: 1.5; }
+  .input:hover { border-color: var(--green-500); }
+  .input:focus-visible { outline: 2px solid var(--green-600); outline-offset: 1px; }
+  .input.code { font-family: var(--mono); letter-spacing: 0.2em; font-size: 1.15rem; text-align: center; }
+  .check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9375rem; color: var(--ink-2); margin-bottom: 1rem; cursor: pointer; }
+  .check input { width: 18px; height: 18px; accent-color: var(--green-600); }
+  .form-note { font-size: 0.875rem; color: var(--muted); margin-top: 0.75rem; }
+  .form-ok { margin-top: 0.75rem; padding: 0.7rem 0.9rem; border-radius: var(--r-md); background: var(--green-tint); color: var(--green-700); font-size: 0.9375rem; }
+  .btn-row-inline { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: center; margin-top: 0.5rem; }
+
+  /* ── Sign-in screen ── */
+  body.signed-out .bottom-nav, body.signed-out .header-badge { display: none; }
+  body.signed-out .app { padding-bottom: 2rem; }
+  .auth-wrap { max-width: 420px; margin: 0 auto; padding-top: 1.5rem; }
+  .auth-switch { text-align: center; margin-top: 1rem; font-size: 0.9375rem; color: var(--muted); }
+
+  /* ── Notices ── */
+  .notice {
+    position: fixed; top: 1rem; left: 50%; transform: translateX(-50%); z-index: 2000;
+    max-width: min(92vw, 520px); padding: 0.75rem 1rem; border-radius: var(--r-md);
+    background: var(--green-900); color: #fff; font-size: 0.9375rem; box-shadow: var(--shadow-md);
+  }
+  .notice.error { background: var(--red-text); }
+
+  /* ── Account ── */
+  .role-badge {
+    display: inline-flex; align-items: center; gap: 0.3rem; border-radius: 999px;
+    padding: 0.15rem 0.6rem; font-size: 0.8125rem; font-weight: 500;
+    background: var(--green-tint); color: var(--green-700);
+  }
+  .role-badge.pending { background: var(--amber-tint); color: var(--amber-text); }
+  .role-badge.rejected { background: var(--red-tint); color: var(--red-text); }
+  .qr { display: block; width: 180px; height: 180px; margin: 0.5rem auto; border: 1px solid var(--border); border-radius: var(--r-md); background: #fff; }
+  .secret { font-family: var(--mono); font-size: 0.8125rem; word-break: break-all; text-align: center; color: var(--ink-2); }
+  .codes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.35rem; margin: 0.75rem 0; font-family: var(--mono); font-size: 0.9375rem; }
+  .codes span { padding: 0.35rem 0.5rem; background: #fafcfa; border: 1px solid var(--border); border-radius: var(--r-sm); text-align: center; }
+  .sub-panel { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: 1rem; }
+  .request-row { padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+  .request-row:last-child { border-bottom: none; }
+  .request-row p { font-size: 0.875rem; color: var(--ink-2); margin: 0.25rem 0 0.5rem; white-space: pre-wrap; }
+
+  /* ── Clickable scan rows ── */
+  button.mini-row { width: 100%; background: none; border: none; border-bottom: 1px solid var(--border); text-align: left; cursor: pointer; font: inherit; color: inherit; border-radius: 0; }
+  button.mini-row:last-child { border-bottom: none; }
+  button.mini-row:hover .mr-name { color: var(--green-700); }
+  button.mini-row:focus-visible { outline: 2px solid var(--green-600); outline-offset: 2px; }
+  .mini-row .chev { color: var(--muted); font-size: 0.95rem; }
+
+  /* ── Scan detail ── */
+  .detail-meta { font-size: 0.9375rem; color: var(--muted); }
+  .back-link { margin: 1rem 0 -0.5rem -0.6rem; }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
@@ -555,12 +620,37 @@
 
 <main>
 
+  <!-- ═══════════════ SIGN IN (shown when signed out) ═══════════════ -->
+  <section class="view" id="view-auth">
+    <div class="auth-wrap">
+      <div class="hero">
+        <div class="hero-label">Welcome</div>
+        <h2 class="hero-title" id="auth-title">Sign in to PhytoScan</h2>
+        <p class="hero-sub" id="auth-sub">Check rice leaves for disease and keep every result, with its photo, in your own history.</p>
+      </div>
+      <div class="panel" id="auth-card"></div>
+    </div>
+  </section>
+
+  <!-- ═══════════════ ONE SAVED SCAN ═══════════════ -->
+  <section class="view" id="view-scan">
+    <button class="btn-text back-link" onclick="history.length > 1 ? history.back() : showView('home')">
+      <i class="ph-bold ph-arrow-left" aria-hidden="true"></i>Back
+    </button>
+    <div class="hero">
+      <div class="hero-label">Saved scan</div>
+      <h2 class="hero-title" id="sd-title">—</h2>
+      <p class="detail-meta" id="sd-meta"></p>
+    </div>
+    <div id="sd-body"></div>
+  </section>
+
   <!-- ═══════════════ HOME ═══════════════ -->
   <section class="view" id="view-home">
     <div class="hero">
       <div class="hero-label">Overview</div>
-      <h2 class="hero-title">Scan history</h2>
-      <p class="hero-sub">Every scan saved on this server, newest first.</p>
+      <h2 class="hero-title" id="home-title">Your scans</h2>
+      <p class="hero-sub">Every scan you saved, newest first. Open one to see its photo and advice again.</p>
     </div>
 
     <button class="btn btn-primary" onclick="showView('detect')" style="margin-bottom:1rem">
@@ -570,11 +660,11 @@
     <div class="food-sec-grid" style="margin-bottom:1rem">
       <div class="stat-card">
         <div class="big-num" id="home-total-scans">—</div>
-        <div class="stat-desc">Scans saved</div>
+        <div class="stat-desc">Your scans</div>
       </div>
       <div class="stat-card">
         <div class="big-num" id="home-total-uploads">—</div>
-        <div class="stat-desc">Images checked</div>
+        <div class="stat-desc">Photos kept</div>
       </div>
     </div>
 
@@ -734,10 +824,10 @@
     <h3 class="section-title">Scan history and yield</h3>
     <div class="charts-grid">
       <div class="chart-panel">
-        <h3>Diagnoses on this server</h3>
+        <h3>Your diagnoses so far</h3>
         <div class="chart-wrap" id="detections-wrap"><canvas id="detectionsChart"></canvas></div>
         <div class="empty-state" id="detections-empty" style="display:none">
-          No diagnoses saved yet. This chart counts this server's results; it is not a regional rate.
+          No diagnoses saved yet. This chart counts your own results; it is not a regional rate.
         </div>
       </div>
       <div class="chart-panel">
@@ -777,14 +867,14 @@
     <div class="hero">
       <div class="hero-label">Map</div>
       <h2 class="hero-title">Scan locations</h2>
-      <p class="hero-sub">Scans saved with a location. Tagging stays off until you turn it on.</p>
+      <p class="hero-sub">Your scans saved with a location. Tagging stays off until you turn it on.</p>
     </div>
 
     <div class="panel">
       <label class="toggle-row" for="loc-toggle">
         <span class="tr-text">
           <strong>Add my location to new scans</strong>
-          <em>Asked for only when you run a scan, and saved on the scan record. Photos are deleted either way.</em>
+          <em>Asked for only when you run a scan, and saved on that scan. Only you can see it.</em>
         </span>
         <input type="checkbox" id="loc-toggle" />
       </label>
@@ -805,7 +895,7 @@
     <div class="hero">
       <div class="hero-label">Alerts</div>
       <h2 class="hero-title">High-severity scans</h2>
-      <p class="hero-sub">Results rated High or Critical, newest first. From this server only, not a regional feed.</p>
+      <p class="hero-sub">Your results rated High or Critical, newest first. Open one to see what to do.</p>
     </div>
 
     <div class="panel">
@@ -818,8 +908,28 @@
   <section class="view" id="view-profile">
     <div class="hero">
       <div class="hero-label">Profile</div>
-      <h2 class="hero-title">Model and data</h2>
-      <p class="hero-sub">Read live from this server. PhytoScan has no user accounts.</p>
+      <h2 class="hero-title" id="profile-title">Your account</h2>
+      <p class="hero-sub" id="profile-sub">—</p>
+    </div>
+
+    <div class="panel">
+      <h3 class="panel-title">Account</h3>
+      <div id="account-panel"></div>
+    </div>
+
+    <div class="panel">
+      <h3 class="panel-title">Role</h3>
+      <div id="role-panel"></div>
+    </div>
+
+    <div class="panel">
+      <h3 class="panel-title">Security</h3>
+      <div id="security-panel"></div>
+    </div>
+
+    <div class="panel" id="admin-panel-wrap" hidden>
+      <h3 class="panel-title">Role requests</h3>
+      <div id="admin-panel"></div>
     </div>
 
     <div class="panel">
@@ -833,16 +943,23 @@
     </div>
 
     <div class="panel">
-      <h3 class="panel-title">Stored data</h3>
+      <h3 class="panel-title">Your data</h3>
       <div id="profile-storage" class="kv-list"></div>
+      <div class="btn-row two">
+        <a class="btn btn-secondary" href="/account/export" download>
+          <i class="ph-bold ph-download-simple" aria-hidden="true"></i>Download my data
+        </a>
+        <button class="btn btn-secondary" onclick="showDeleteAccount()" style="color:var(--red-text)">Delete my account</button>
+      </div>
+      <div id="delete-account-area"></div>
     </div>
 
     <div class="panel">
       <h3 class="panel-title">Privacy</h3>
       <ul class="action-list privacy-list">
-        <li>Photos are deleted from the server as soon as the diagnosis is made.</li>
-        <li>Only a SHA-256 hash and the result are kept, never the image.</li>
-        <li>Photos rejected as non-rice are deleted and not saved as scans.</li>
+        <li>Your photos and heatmaps are kept with your scans so you can reopen them. Only you can see them.</li>
+        <li>Photos rejected as non-rice are deleted and never saved.</li>
+        <li>Deleting a scan deletes its photo. Deleting your account deletes everything.</li>
         <li>Coordinates are saved only while location tagging is on.</li>
       </ul>
     </div>
@@ -894,10 +1011,45 @@ function emptyState(msg) {
   return `<div class="empty-state">${escapeHtml(msg)}</div>`;
 }
 
+// ── Requests ───────────────────────────────────────
+let CSRF = document.querySelector('meta[name="csrf-token"]').content;
+let currentUser = null;
+
+async function refreshCsrf() {
+  try { CSRF = (await (await fetch('/auth/csrf', { credentials: 'same-origin' })).json()).csrf_token; }
+  catch (err) { /* the next request reports the problem */ }
+}
+
+// Every server response is JSON. Change requests carry the CSRF token; an
+// expired token is renewed once, and a lost session returns to sign-in.
+async function api(url, { method = 'GET', json, body, retry = true } = {}) {
+  const headers = {};
+  if (method !== 'GET') headers['X-CSRFToken'] = CSRF;
+  let payload = body;
+  if (json !== undefined) { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(json); }
+  const res = await fetch(url, { method, headers, body: payload, credentials: 'same-origin' });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 400 && data.error === 'csrf_failed' && retry) {
+    await refreshCsrf();
+    return api(url, { method, json, body, retry: false });
+  }
+  if (res.status === 401 && data.error === 'not_signed_in' && !url.startsWith('/auth/')) signedOut();
+  return { res, data };
+}
+
 async function getJSON(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('Request failed (' + res.status + ')');
-  return res.json();
+  const { res, data } = await api(url);
+  if (!res.ok) throw new Error(data.message || ('Request failed (' + res.status + ')'));
+  return data;
+}
+
+function notice(msg, isError) {
+  const el = document.createElement('div');
+  el.className = 'notice' + (isError ? ' error' : '');
+  el.setAttribute('role', 'status');
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 4500);
 }
 
 // SQLite stores scanned_at as a UTC "YYYY-MM-DD HH:MM:SS" string.
@@ -922,33 +1074,46 @@ function scanRow(s) {
   const cls = isUrgent(s) ? 'sev-high' : (sev.includes('medium') ? 'sev-medium' : '');
   const pin = (s.latitude != null && s.longitude != null) ? ' · <i class="ph-bold ph-map-pin" aria-label="located"></i>' : '';
   return `
-    <div class="mini-row ${cls}">
+    <button class="mini-row ${cls}" onclick="openScan(${Number(s.scan_id)})">
       <div class="mr-main">
         <div class="mr-name">${escapeHtml(sentence(s.disease_name))}</div>
         <div class="mr-sub">${escapeHtml(s.severity)} · ${timeAgo(s.scanned_at)}${pin}</div>
       </div>
       <div class="mr-val">${s.confidence}%</div>
-    </div>`;
+      <i class="ph-bold ph-caret-right chev" aria-hidden="true"></i>
+    </button>`;
 }
 
 // ── View router ────────────────────────────────────
-const VIEWS = ['home', 'detect', 'map', 'alerts', 'profile'];
+const VIEWS = ['home', 'detect', 'map', 'alerts', 'profile'];       // the five tabs
+const ALL_VIEWS = ['auth', 'scan', ...VIEWS];
 
-function showView(name) {
-  if (!VIEWS.includes(name)) name = 'detect';
-  VIEWS.forEach(v => {
-    document.getElementById('view-' + v).classList.toggle('active', v === name);
-  });
+function setActiveView(name) {
+  ALL_VIEWS.forEach(v => document.getElementById('view-' + v).classList.toggle('active', v === name));
   document.querySelectorAll('.nav-item').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.view === name);
   });
-  if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function showView(name) {
+  if (!currentUser) { showAuth('signin'); return; }
+  if (!VIEWS.includes(name)) name = 'detect';
+  setActiveView(name);
+  if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
 
   if (name === 'home')    loadHome();
   if (name === 'map')     loadMap();
   if (name === 'alerts')  loadAlerts();
   if (name === 'profile') { loadProfile(); loadComparison(); }
+}
+
+// Hash routes: #home … #profile, #scan=ID, #reset=TOKEN
+function route(hash) {
+  if (hash.startsWith('reset=')) { showAuth('reset', decodeURIComponent(hash.slice(6))); return; }
+  if (!currentUser) { showAuth('signin'); return; }
+  if (hash.startsWith('scan=')) { openScan(parseInt(hash.slice(5), 10), false); return; }
+  showView(hash || 'detect');
 }
 
 // ── Home ───────────────────────────────────────────
@@ -1052,7 +1217,8 @@ async function loadMap() {
       radius: 9, color: '#ffffff', weight: 2, fillColor: color, fillOpacity: 0.92
     }).addTo(mapObj).bindPopup(
       `<strong>${escapeHtml(sentence(s.disease_name))}</strong><br/>` +
-      `${s.confidence}% · ${escapeHtml(s.severity)}<br/>${timeAgo(s.scanned_at)}`
+      `${s.confidence}% · ${escapeHtml(s.severity)}<br/>${timeAgo(s.scanned_at)}<br/>` +
+      `<a href="#scan=${Number(s.scan_id)}">Open scan</a>`
     );
   });
 
@@ -1205,31 +1371,480 @@ async function loadProfile() {
   const modelEl = document.getElementById('profile-model');
   const storeEl = document.getElementById('profile-storage');
   try {
+    const me = await getJSON('/auth/me');
+    currentUser = me.user;
+  } catch (err) { /* keep the last known account */ }
+  renderAccount(); renderRole(); renderSecurity(); renderAdmin();
+  document.getElementById('delete-account-area').innerHTML = '';
+
+  try {
     const [info, stats] = await Promise.all([getJSON('/model-info'), getJSON('/stats')]);
     const meta = info.metadata || {};
     const ood  = info.ood_config || {};
-
     modelEl.innerHTML = [
-      kvRow('Status',         info.loaded ? 'Trained model loaded' : 'Mock classifier (no weights found)'),
-      kvRow('Architecture',   info.loaded ? 'VGG16 transfer learning' : 'Random fallback'),
+      kvRow('Status',         info.loaded ? 'Trained model loaded' : 'Demo classifier (no weights found)'),
+      kvRow('Model',          (info.models || []).find(m => m.is_default)?.label || info.source),
       kvRow('Test accuracy',  meta.test_accuracy_pct != null ? meta.test_accuracy_pct + '%' : 'unknown'),
       kvRow('Classes',        meta.num_classes != null ? meta.num_classes : 'unknown'),
       kvRow('Input size',     meta.img_size ? meta.img_size.join(' x ') : 'unknown'),
       kvRow('Dataset',        meta.dataset || 'unknown'),
-      kvRow('OOD gate',       info.ood_enabled ? 'Enabled' : 'Disabled'),
+      kvRow('Rice check',     info.ood_enabled ? 'On' : 'Off'),
       kvRow('OOD percentile', ood.percentile != null ? 'p' + ood.percentile : 'n/a')
     ].join('');
-
     storeEl.innerHTML = [
-      kvRow('Scans recorded',      stats.total_scans),
-      kvRow('Images processed',    stats.total_uploads),
-      kvRow('Images kept on disk', '0 (deleted after inference)'),
-      kvRow('Location tagging',    locSharingOn() ? 'On' : 'Off')
+      kvRow('Your scans',        stats.total_scans),
+      kvRow('Photos kept',       stats.total_uploads),
+      kvRow('Location tagging',  locSharingOn() ? 'On' : 'Off')
     ].join('');
   } catch (err) {
     modelEl.innerHTML = emptyState('Could not load model info: ' + err.message);
     storeEl.innerHTML = '';
   }
+}
+
+const ROLES = { farmer: 'Farmer', agronomist: 'Agronomist', extension_officer: 'Extension officer', researcher: 'Researcher' };
+
+function formError(id, msg) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = msg || '';
+  el.hidden = !msg;
+}
+
+async function submitJSON(url, payload, errId, method = 'POST') {
+  formError(errId, '');
+  try {
+    const { res, data } = await api(url, { method, json: payload });
+    if (!res.ok) { formError(errId, data.message || 'That did not work. Please try again.'); return null; }
+    return data;
+  } catch (err) {
+    formError(errId, 'Could not reach the server. Check your connection and try again.');
+    return null;
+  }
+}
+
+function renderAccount() {
+  const u = currentUser;
+  document.getElementById('profile-title').textContent = u.display_name;
+  document.getElementById('profile-sub').textContent = 'Signed in as ' + u.email;
+  const verified = u.email_verified
+    ? '<span class="role-badge"><i class="ph-bold ph-check" aria-hidden="true"></i>Confirmed</span>'
+    : '<span class="role-badge pending">Not confirmed yet</span>';
+  document.getElementById('account-panel').innerHTML = `
+    <form onsubmit="event.preventDefault(); saveName()">
+      <label class="field"><span>Name</span>
+        <input class="input" id="acc-name" maxlength="80" autocomplete="name" value="${escapeHtml(u.display_name)}" required />
+      </label>
+      <button class="btn btn-secondary" type="submit">Save name</button>
+      <p class="form-error" id="acc-name-err" role="alert" hidden></p>
+    </form>
+    <div class="sub-panel">
+      <div class="kv-row"><span class="kv-k">Email</span><span class="kv-v">${escapeHtml(u.email)}</span></div>
+      <div class="btn-row-inline">${verified}
+        ${u.email_verified ? '' : '<button class="btn-text" onclick="resendVerification()">Send the confirmation email again</button>'}
+      </div>
+    </div>
+    <div class="btn-row"><button class="btn btn-secondary" onclick="signOut()">
+      <i class="ph-bold ph-sign-out" aria-hidden="true"></i>Sign out</button></div>`;
+}
+
+async function saveName() {
+  const data = await submitJSON('/account/profile', { display_name: document.getElementById('acc-name').value }, 'acc-name-err', 'PATCH');
+  if (data) { currentUser = data.user; renderAccount(); notice('Name saved.'); }
+}
+
+async function resendVerification() {
+  const { res, data } = await api('/auth/resend-verification', { method: 'POST' });
+  notice(res.ok ? 'Confirmation email sent. Check your inbox.' : (data.message || 'Could not send it. Try again later.'), !res.ok);
+}
+
+function renderRole() {
+  const u = currentUser;
+  let status = `<span class="role-badge">${escapeHtml(u.role_label)}${u.verified_professional ? ' · verified' : ''}</span>`;
+  if (u.role_status === 'pending') status += ` <span class="role-badge pending">${escapeHtml(u.requested_role_label)} · waiting for review</span>`;
+  if (u.role_status === 'rejected') status += ` <span class="role-badge rejected">${escapeHtml(u.requested_role_label)} · not approved</span>`;
+  const options = Object.entries(ROLES).filter(([k]) => k !== 'farmer')
+    .map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  document.getElementById('role-panel').innerHTML = `
+    <div class="btn-row-inline">${status}</div>
+    <p class="form-note">Farmers can use everything. Professional roles show a verified badge on your shared posts once an admin checks them, so the community knows whose advice to weigh.</p>
+    <form class="sub-panel" onsubmit="event.preventDefault(); requestRole()">
+      <label class="field"><span>Ask for a professional role</span>
+        <div class="select-wrap"><select id="role-choice">${options}</select></div>
+      </label>
+      <label class="field"><span>What an admin can check</span>
+        <textarea class="input" id="role-evidence" maxlength="2000" placeholder="For example your organisation, job title, or licence number"></textarea>
+      </label>
+      <button class="btn btn-secondary" type="submit">Send for review</button>
+      ${u.role !== 'farmer' || u.role_status === 'pending' ? '<button class="btn-text" type="button" onclick="becomeFarmer()">Switch back to farmer</button>' : ''}
+      <p class="form-error" id="role-err" role="alert" hidden></p>
+    </form>`;
+}
+
+async function requestRole() {
+  const data = await submitJSON('/account/role', {
+    role: document.getElementById('role-choice').value,
+    evidence: document.getElementById('role-evidence').value }, 'role-err');
+  if (data) { currentUser = data.user; renderRole(); notice('Sent. An admin will review it.'); }
+}
+
+async function becomeFarmer() {
+  const data = await submitJSON('/account/role', { role: 'farmer' }, 'role-err');
+  if (data) { currentUser = data.user; renderRole(); }
+}
+
+function renderSecurity() {
+  const u = currentUser;
+  const mfa = u.mfa_enabled
+    ? `<p><span class="role-badge"><i class="ph-bold ph-shield-check" aria-hidden="true"></i>Two-step sign-in is on</span></p>
+       <form class="sub-panel" onsubmit="event.preventDefault()">
+         <label class="field"><span>Your password</span>
+           <input class="input" type="password" id="mfa-pw" autocomplete="current-password" /></label>
+         <div class="btn-row two">
+           <button class="btn btn-secondary" onclick="newRecoveryCodes()">New recovery codes</button>
+           <button class="btn btn-secondary" onclick="disableMfa()" style="color:var(--red-text)">Turn off two-step sign-in</button>
+         </div>
+         <p class="form-error" id="mfa-err" role="alert" hidden></p>
+       </form>`
+    : `<p class="form-note" style="margin-top:0">Add a code from Google Authenticator, Microsoft Authenticator or a similar app each time you sign in. It keeps your account safe even if your password leaks.</p>
+       <div class="btn-row"><button class="btn btn-secondary" onclick="startMfaSetup()">
+         <i class="ph-bold ph-lock-key" aria-hidden="true"></i>Set up two-step sign-in</button></div>`;
+  document.getElementById('security-panel').innerHTML = `
+    <div id="mfa-area">${mfa}</div>
+    <form class="sub-panel" onsubmit="event.preventDefault(); changePassword()">
+      <label class="field"><span>Current password</span>
+        <input class="input" type="password" id="pw-current" autocomplete="current-password" required /></label>
+      <label class="field"><span>New password</span>
+        <input class="input" type="password" id="pw-new" autocomplete="new-password" minlength="10" required />
+        <small>At least 10 characters.</small></label>
+      <button class="btn btn-secondary" type="submit">Change password</button>
+      <p class="form-error" id="pw-err" role="alert" hidden></p>
+    </form>`;
+}
+
+async function changePassword() {
+  const data = await submitJSON('/account/password', {
+    current_password: document.getElementById('pw-current').value,
+    new_password: document.getElementById('pw-new').value }, 'pw-err');
+  if (data) { renderSecurity(); notice('Password changed.'); }
+}
+
+async function startMfaSetup() {
+  const { res, data } = await api('/account/mfa/setup', { method: 'POST' });
+  if (!res.ok) { notice(data.message || 'Could not start the setup.', true); return; }
+  document.getElementById('mfa-area').innerHTML = `
+    <p class="form-note" style="margin-top:0">1. Scan this code with your authenticator app.</p>
+    <img class="qr" src="${data.qr_svg}" alt="QR code for your authenticator app" />
+    <p class="secret">Can't scan it? Enter this key: ${escapeHtml(data.secret)}</p>
+    <form onsubmit="event.preventDefault(); confirmMfa()" style="margin-top:1rem">
+      <label class="field"><span>2. Enter the 6-digit code it shows</span>
+        <input class="input code" id="mfa-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required /></label>
+      <div class="btn-row two">
+        <button class="btn btn-primary" type="submit">Turn on</button>
+        <button class="btn btn-secondary" type="button" onclick="renderSecurity()">Cancel</button>
+      </div>
+      <p class="form-error" id="mfa-err" role="alert" hidden></p>
+    </form>`;
+  document.getElementById('mfa-code').focus();
+}
+
+async function confirmMfa() {
+  const data = await submitJSON('/account/mfa/enable', { code: document.getElementById('mfa-code').value }, 'mfa-err');
+  if (data) { currentUser = data.user; showRecoveryCodes(data.recovery_codes, true); }
+}
+
+function showRecoveryCodes(codes, justEnabled) {
+  document.getElementById('mfa-area').innerHTML = `
+    <p class="form-ok" style="margin-top:0">${justEnabled ? 'Two-step sign-in is on.' : 'New recovery codes made; the old ones no longer work.'}</p>
+    <p class="form-note">Save these recovery codes somewhere safe. Each works once, if you lose your phone. They won't be shown again.</p>
+    <div class="codes">${codes.map(c => `<span>${escapeHtml(c)}</span>`).join('')}</div>
+    <div class="btn-row"><button class="btn btn-secondary" onclick="renderSecurity()">I saved them</button></div>`;
+}
+
+async function newRecoveryCodes() {
+  const data = await submitJSON('/account/mfa/recovery-codes', { password: document.getElementById('mfa-pw').value }, 'mfa-err');
+  if (data) showRecoveryCodes(data.recovery_codes, false);
+}
+
+async function disableMfa() {
+  const data = await submitJSON('/account/mfa/disable', { password: document.getElementById('mfa-pw').value }, 'mfa-err');
+  if (data) { currentUser = data.user; renderSecurity(); notice('Two-step sign-in is off.'); }
+}
+
+function showDeleteAccount() {
+  document.getElementById('delete-account-area').innerHTML = `
+    <form class="sub-panel" onsubmit="event.preventDefault(); deleteAccount()">
+      <p class="form-note" style="margin-top:0">This deletes your account, every scan, photo and heatmap. It cannot be undone. Download your data first if you want a copy.</p>
+      <label class="field"><span>Your password</span>
+        <input class="input" type="password" id="del-pw" autocomplete="current-password" required /></label>
+      <button class="btn btn-secondary" type="submit" style="color:var(--red-text)">
+        <i class="ph-bold ph-trash" aria-hidden="true"></i>Delete everything</button>
+      <p class="form-error" id="del-err" role="alert" hidden></p>
+    </form>`;
+  document.getElementById('del-pw').focus();
+}
+
+async function deleteAccount() {
+  const data = await submitJSON('/account/delete', { password: document.getElementById('del-pw').value }, 'del-err');
+  if (data) { await refreshCsrf(); signedOut(); notice('Your account and all its data are deleted.'); }
+}
+
+async function renderAdmin() {
+  const wrap = document.getElementById('admin-panel-wrap');
+  wrap.hidden = !currentUser.is_admin;
+  if (!currentUser.is_admin) return;
+  const el = document.getElementById('admin-panel');
+  try {
+    const data = await getJSON('/admin/role-requests');
+    el.innerHTML = data.requests.length ? data.requests.map(r => `
+      <div class="request-row">
+        <strong>${escapeHtml(r.display_name)}</strong> asks to be <strong>${escapeHtml(r.requested_role_label)}</strong>
+        <div class="mr-sub">${escapeHtml(r.email)} · email ${r.email_verified ? 'confirmed' : 'not confirmed'}</div>
+        <p>${escapeHtml(r.evidence || 'No details given.')}</p>
+        <div class="btn-row-inline">
+          <button class="btn-text" onclick="decideRole(${Number(r.user_id)}, 'approve')">Approve</button>
+          <button class="btn-text danger" onclick="decideRole(${Number(r.user_id)}, 'reject')">Reject</button>
+        </div>
+      </div>`).join('') : emptyState('No role requests waiting.');
+  } catch (err) {
+    el.innerHTML = emptyState('Could not load role requests: ' + err.message);
+  }
+}
+
+async function decideRole(userId, decision) {
+  const { res, data } = await api(`/admin/role-requests/${userId}`, { method: 'POST', json: { decision } });
+  notice(res.ok ? (decision === 'approve' ? 'Approved.' : 'Rejected.') : (data.message || 'That did not work.'), !res.ok);
+  renderAdmin();
+}
+
+// ── Sign-in screen ─────────────────────────────────
+const AUTH_COPY = {
+  signin: ['Sign in to PhytoScan', 'Check rice leaves for disease and keep every result, with its photo, in your own history.'],
+  signup: ['Create your account', 'Free. Your scans and photos stay private to you.'],
+  mfa:    ['Enter your sign-in code', 'Open your authenticator app and type the 6-digit code for PhytoScan.'],
+  forgot: ['Reset your password', 'We will email you a link to choose a new one.'],
+  reset:  ['Choose a new password', 'At least 10 characters.'],
+};
+
+function showAuth(mode = 'signin', token = '') {
+  document.body.classList.add('signed-out');
+  setActiveView('auth');
+  const [title, sub] = AUTH_COPY[mode];
+  document.getElementById('auth-title').textContent = title;
+  document.getElementById('auth-sub').textContent = sub;
+  const card = document.getElementById('auth-card');
+  const roleOptions = Object.entries(ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  const forms = {
+    signin: `
+      <form onsubmit="event.preventDefault(); doSignIn()">
+        <label class="field"><span>Email</span><input class="input" type="email" id="au-email" autocomplete="email" required /></label>
+        <label class="field"><span>Password</span><input class="input" type="password" id="au-pw" autocomplete="current-password" required /></label>
+        <label class="check"><input type="checkbox" id="au-remember" checked /> Keep me signed in on this device</label>
+        <button class="btn btn-primary" type="submit">Sign in</button>
+        <p class="form-error" id="au-err" role="alert" hidden></p>
+      </form>
+      <div class="auth-switch"><button class="btn-text" onclick="showAuth('forgot')">Forgot your password?</button></div>
+      <div class="auth-switch">New here? <button class="btn-text" onclick="showAuth('signup')">Create an account</button></div>`,
+    signup: `
+      <form onsubmit="event.preventDefault(); doSignUp()">
+        <label class="field"><span>Name</span><input class="input" id="au-name" maxlength="80" autocomplete="name" required /></label>
+        <label class="field"><span>Email</span><input class="input" type="email" id="au-email" autocomplete="email" required /></label>
+        <label class="field"><span>Password</span><input class="input" type="password" id="au-pw" autocomplete="new-password" minlength="10" required />
+          <small>At least 10 characters.</small></label>
+        <label class="field"><span>I am a</span>
+          <div class="select-wrap"><select id="au-role" onchange="document.getElementById('au-evidence-wrap').hidden = this.value === 'farmer'">${roleOptions}</select></div>
+        </label>
+        <label class="field" id="au-evidence-wrap" hidden><span>What an admin can check</span>
+          <textarea class="input" id="au-evidence" maxlength="2000" placeholder="For example your organisation, job title, or licence number"></textarea>
+          <small>You can use the app straight away; the verified badge appears after review.</small></label>
+        <button class="btn btn-primary" type="submit">Create account</button>
+        <p class="form-error" id="au-err" role="alert" hidden></p>
+      </form>
+      <div class="auth-switch">Already have an account? <button class="btn-text" onclick="showAuth('signin')">Sign in</button></div>`,
+    mfa: `
+      <form onsubmit="event.preventDefault(); doMfa()">
+        <label class="field"><span>Code</span><input class="input code" id="au-code" inputmode="numeric" autocomplete="one-time-code" maxlength="11" required />
+          <small>Lost your phone? Enter one of your recovery codes instead.</small></label>
+        <button class="btn btn-primary" type="submit">Verify</button>
+        <p class="form-error" id="au-err" role="alert" hidden></p>
+      </form>
+      <div class="auth-switch"><button class="btn-text" onclick="showAuth('signin')">Start again</button></div>`,
+    forgot: `
+      <form onsubmit="event.preventDefault(); doForgot()">
+        <label class="field"><span>Email</span><input class="input" type="email" id="au-email" autocomplete="email" required /></label>
+        <button class="btn btn-primary" type="submit">Send reset link</button>
+        <p class="form-error" id="au-err" role="alert" hidden></p>
+        <p class="form-ok" id="au-ok" hidden></p>
+      </form>
+      <div class="auth-switch"><button class="btn-text" onclick="showAuth('signin')">Back to sign in</button></div>`,
+    reset: `
+      <form onsubmit="event.preventDefault(); doReset()">
+        <input type="hidden" id="au-token" value="${escapeHtml(token)}" />
+        <label class="field"><span>New password</span><input class="input" type="password" id="au-pw" autocomplete="new-password" minlength="10" required /></label>
+        <button class="btn btn-primary" type="submit">Set new password</button>
+        <p class="form-error" id="au-err" role="alert" hidden></p>
+      </form>`,
+  };
+  card.innerHTML = forms[mode];
+  const first = card.querySelector('input:not([type=hidden])');
+  if (first) first.focus();
+}
+
+async function doSignIn() {
+  const data = await submitJSON('/auth/login', {
+    email: document.getElementById('au-email').value,
+    password: document.getElementById('au-pw').value,
+    remember: document.getElementById('au-remember').checked }, 'au-err');
+  if (!data) return;
+  if (data.mfa_required) { showAuth('mfa'); return; }
+  enterApp(data.user);
+}
+
+async function doSignUp() {
+  const data = await submitJSON('/auth/signup', {
+    display_name: document.getElementById('au-name').value,
+    email: document.getElementById('au-email').value,
+    password: document.getElementById('au-pw').value,
+    role: document.getElementById('au-role').value,
+    role_evidence: document.getElementById('au-evidence').value }, 'au-err');
+  if (data) { enterApp(data.user); notice('Account created. Check your email to confirm your address.'); }
+}
+
+async function doMfa() {
+  const data = await submitJSON('/auth/login/mfa', { code: document.getElementById('au-code').value }, 'au-err');
+  if (data) enterApp(data.user);
+}
+
+async function doForgot() {
+  const data = await submitJSON('/auth/forgot-password', { email: document.getElementById('au-email').value }, 'au-err');
+  if (data) { const ok = document.getElementById('au-ok'); ok.textContent = data.message; ok.hidden = false; }
+}
+
+async function doReset() {
+  const data = await submitJSON('/auth/reset-password', {
+    token: document.getElementById('au-token').value,
+    password: document.getElementById('au-pw').value }, 'au-err');
+  if (data) {
+    history.replaceState(null, '', '#');
+    showAuth('signin');
+    notice('Password changed. Sign in with your new password.');
+  }
+}
+
+function enterApp(user) {
+  currentUser = user;
+  document.body.classList.remove('signed-out');
+  loadModels();
+  refreshAlertBadge();
+  const h = location.hash.slice(1);
+  route(h.startsWith('reset=') ? 'detect' : h);
+}
+
+function signedOut() {
+  currentUser = null;
+  clearImage();
+  document.getElementById('results-section').classList.remove('visible');
+  setAlertBadge(0);
+  showAuth('signin');
+}
+
+async function signOut() {
+  await api('/auth/logout', { method: 'POST' });
+  await refreshCsrf();
+  signedOut();
+}
+
+// ── One saved scan ─────────────────────────────────
+function sevStyle(sev) {
+  const SEV = { Critical: ['#fdeceb', '#b23336'], High: ['#fdeceb', '#b23336'],
+                Medium: ['#fbf1df', '#8a5a10'], Low: ['#e8f3ea', '#1b6b34'], None: ['#e8f3ea', '#1b6b34'] };
+  const [bg, fg] = SEV[sev] || ((sev || '').toLowerCase().includes('medium') ? SEV.Medium : ['#eef1ef', '#5e6c63']);
+  return `background:${bg};color:${fg}`;
+}
+
+function localTime(ts) {
+  const d = new Date(String(ts).replace(' ', 'T') + 'Z');
+  return isNaN(d) ? ts : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+async function openScan(id, push = true) {
+  if (!currentUser) { showAuth('signin'); return; }
+  setActiveView('scan');
+  if (push && location.hash !== '#scan=' + id) history.pushState(null, '', '#scan=' + id);
+  const body = document.getElementById('sd-body');
+  document.getElementById('sd-title').textContent = 'Loading…';
+  document.getElementById('sd-meta').textContent = '';
+  body.innerHTML = '';
+  let s;
+  try { s = await getJSON('/scans/' + id); }
+  catch (err) {
+    document.getElementById('sd-title').textContent = 'Scan not found';
+    body.innerHTML = emptyState(err.message);
+    return;
+  }
+  const d = s.disease;
+  document.getElementById('sd-title').textContent = sentence(d.name);
+  document.getElementById('sd-meta').textContent = `${localTime(s.scanned_at)} · ${s.model_label}`;
+  const img = (url, alt) => url
+    ? `<div class="explain-img-wrap"><img src="${url}" alt="${alt}" loading="lazy" /></div>`
+    : emptyState('Not stored for this scan.');
+  const top3 = (d.top3 || []).map(t => `
+    <div class="top3-row"><span class="top3-name">${escapeHtml(prettyName(t.disease_id))}</span>
+      <div class="top3-track"><div class="top3-fill" style="width:${Number(t.confidence)}%"></div></div>
+      <span class="top3-pct">${t.confidence}%</span></div>`).join('');
+  const loc = s.latitude != null ? `${s.latitude.toFixed(4)}, ${s.longitude.toFixed(4)}` : 'Not tagged';
+  body.innerHTML = `
+    <div id="diagnosis-card" style="margin-bottom:1rem">
+      <div class="diagnosis-header">
+        <div>
+          <span class="severity-badge" style="${sevStyle(d.severity)}">${d.severity === 'None' ? 'Healthy' : escapeHtml(d.severity) + ' risk'}</span>
+          <div class="diagnosis-name">${escapeHtml(sentence(d.name))}</div>
+          <div class="diagnosis-pathogen">${d.pathogen && d.pathogen !== 'None' ? escapeHtml(d.pathogen) : ''}</div>
+        </div>
+        <div class="confidence-strip"><div class="confidence-num">${d.confidence}%</div><div class="confidence-label">Confidence</div></div>
+      </div>
+      <div class="diagnosis-body">
+        ${d.symptoms ? `<div><div class="sub-label">Symptoms</div><div class="symptoms-box">${escapeHtml(d.symptoms)}</div></div>` : ''}
+        <div><div class="meter-label"><span>Estimated affected area</span><span>${d.affected_area_pct}%</span></div>
+          <div class="meter-track"><div class="meter-fill" style="width:${Number(d.affected_area_pct)}%"></div></div></div>
+        ${top3 ? `<div><div class="sub-label">Top 3 predictions</div><div class="top3-list">${top3}</div></div>` : ''}
+      </div>
+    </div>
+    <h3 class="section-title">What to do</h3>
+    <div class="action-grid">
+      <div class="action-panel"><h3><i class="ph-bold ph-flask" aria-hidden="true"></i>Treatment</h3>
+        <ul class="action-list">${(d.treatment || []).map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ul></div>
+      <div class="action-panel"><h3><i class="ph-bold ph-shield-check" aria-hidden="true"></i>Prevention</h3>
+        <ul class="action-list">${(d.prevention || []).map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul></div>
+    </div>
+    <h3 class="section-title">Your photo and where the model looked</h3>
+    <div class="panel"><div class="explain-grid">
+      <div><div class="explain-img-label">Your photo</div>${img(s.photo_url, 'Your leaf photo')}</div>
+      <div><div class="explain-img-label">Grad-CAM heatmap</div>${img(s.heatmap_url, 'Grad-CAM heatmap over the leaf')}</div>
+    </div></div>
+    <div class="panel">
+      <h3 class="panel-title">Details</h3>
+      <div class="kv-list">
+        ${kvRow('Scanned', localTime(s.scanned_at))}
+        ${kvRow('Model', s.model_label)}
+        ${kvRow('Rice similarity', s.ood ? s.ood.rice_score + '/100' : 'n/a')}
+        ${kvRow('Location', loc)}
+      </div>
+    </div>
+    <div class="btn-row two result-actions">
+      <button class="btn btn-primary" onclick="showView('detect')"><i class="ph-bold ph-scan" aria-hidden="true"></i>Scan a leaf</button>
+      <button class="btn btn-secondary" style="color:var(--red-text)" onclick="deleteScan(${Number(s.scan_id)})">
+        <i class="ph-bold ph-trash" aria-hidden="true"></i>Delete this scan</button>
+    </div>`;
+}
+
+async function deleteScan(id) {
+  if (!confirm('Delete this scan and its photo? This cannot be undone.')) return;
+  const { res, data } = await api('/scans/' + id, { method: 'DELETE' });
+  if (!res.ok) { notice(data.message || 'Could not delete it.', true); return; }
+  notice('Scan deleted.');
+  refreshAlertBadge();
+  showView('home');
 }
 
 // ── File handling ──────────────────────────────────
@@ -1324,9 +1939,8 @@ async function runAnalysis() {
 
   showAnalyzeError('');
   try {
-    const res = await fetch('/analyze', { method: 'POST', body: formData });
-    // Every server error is JSON, but a proxy in front of it may not be.
-    const data = await res.json().catch(() => ({}));
+    const { res, data } = await api('/analyze', { method: 'POST', body: formData });
+    if (res.status === 401) return;                  // session ended; sign-in is showing
 
     if (res.status === 422 && data.error === 'ood_rejected') {
       showOODModal(data);
@@ -1432,8 +2046,8 @@ function renderResults(data) {
   }
 
   // Treatment / Prevention
-  document.getElementById('treatment-list').innerHTML = d.treatment.map(t => `<li>${t}</li>`).join('');
-  document.getElementById('prevention-list').innerHTML = d.prevention.map(p => `<li>${p}</li>`).join('');
+  document.getElementById('treatment-list').innerHTML = d.treatment.map(t => `<li>${escapeHtml(t)}</li>`).join('');
+  document.getElementById('prevention-list').innerHTML = d.prevention.map(p => `<li>${escapeHtml(p)}</li>`).join('');
 
   // Food security stats
   document.getElementById('food-sec-stats').innerHTML = `
@@ -1490,13 +2104,31 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.nav-item').forEach(btn => {
     btn.addEventListener('click', () => showView(btn.dataset.view));
   });
-  window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
+  window.addEventListener('hashchange', () => route(location.hash.slice(1)));
 
   initLocationToggle();
-  loadModels();
-  showView(location.hash.slice(1) || 'detect');
-  refreshAlertBadge();
+  boot();
 });
+
+const NOTICES = {
+  'verified': ['Email confirmed. Thank you.', false],
+  'verify-expired': ['That confirmation link has expired. Send a new one from your profile.', true],
+  'verify-invalid': ['That confirmation link is not valid.', true],
+};
+
+async function boot() {
+  const params = new URLSearchParams(location.search);
+  const n = NOTICES[params.get('notice')];
+  if (params.has('notice')) history.replaceState(null, '', location.pathname + location.hash);
+  try {
+    const { res, data } = await api('/auth/me');
+    if (res.ok) enterApp(data.user);
+    else route(location.hash.slice(1));
+  } catch (err) {
+    showAuth('signin');
+  }
+  if (n) notice(n[0], n[1]);
+}
 
 // ── Charts ─────────────────────────────────────────
 const CHART_GRID = 'rgba(20,50,30,0.06)';

@@ -21,6 +21,7 @@ image on disk after the diagnosis is produced.
 - [Project layout](#project-layout)
 - [Quick start (running the app)](#quick-start-running-the-app)
 - [App navigation](#app-navigation)
+- [Accounts](#accounts)
 - [HTTP API](#http-api)
 - [Training the model](#training-the-model)
 - [Comparing architectures](#comparing-architectures)
@@ -132,7 +133,11 @@ at inference time.
 
 ```
 PhytoScan/
-├── app.py                     # Flask app factory, routes, upload handling
+├── app.py                     # Flask app factory, scan routes, upload handling
+├── auth.py                    # Accounts: sign-in, MFA, email links, roles, export, deletion
+├── extensions.py              # Flask extensions (database migrations, limits, CSRF, sessions)
+├── storage.py                 # Where kept photos and heatmaps live (PHOTO_DIR)
+├── mailer.py                  # Account emails: console in development, SMTP when hosted
 ├── config.py                  # Every setting, read from environment variables
 ├── wsgi.py                    # Production entry point (gunicorn wsgi:app)
 ├── manage.py                  # CLI app: migrations and data import, no models loaded
@@ -158,9 +163,10 @@ PhytoScan/
 │       └── rice_*_{class_indices,metadata,ood_config}.json
 │
 ├── database/
-│   ├── models.py              # SQLAlchemy models: uploads, scans, diseases, food_security
+│   ├── models.py              # SQLAlchemy models: users, recovery codes, uploads, scans, reference data
 │   ├── db.py                  # Query helpers (DBHelper) and reference-data seeding
 │   └── app.db                 # Local SQLite database (created on first run, not in git)
+├── storage/photos/            # Kept scan photos and heatmaps (created on first run, not in git)
 ├── migrations/                # Alembic migrations (flask --app manage db ...)
 ├── scripts/
 │   ├── fetch_weights.py       # Download + verify weights against the manifest
@@ -249,6 +255,32 @@ way. Values outside WGS84 range are discarded server-side rather than stored.
 
 ---
 
+## Accounts
+
+Scanning needs an account; every scan, photo and heatmap belongs to the
+person who made it and only they can see it (sharing arrives in phase 2).
+
+- **Sign-up and sign-in** with email and password (at least 10 characters).
+  "Keep me signed in" lasts 30 days. Sign-in attempts are rate-limited, and a
+  wrong email or password gets the same answer, so it can't be used to find
+  accounts.
+- **Email confirmation and password reset** by emailed link (valid 3 days and
+  1 hour; a reset link works once). In development emails are printed to the
+  server log; when hosted set `MAIL_BACKEND=smtp` (see `.env.example` for
+  free providers).
+- **Two-step sign-in (optional)** with Google Authenticator, Microsoft
+  Authenticator or any TOTP app, set up from a QR code, plus 10 single-use
+  recovery codes. A code can't be used twice.
+- **Roles.** Everyone can use everything as a farmer. Agronomist, extension
+  officer and researcher are professional roles: a person asks for one with
+  something an admin can check, and the verified badge appears only after an
+  admin approves it. Make the first admin with
+  `flask --app manage make-admin you@example.com`.
+- **Your data.** Profile → *Download my data* exports everything as JSON;
+  *Delete my account* removes the account, every scan, photo and heatmap.
+- **CSRF protection** on every change request (the page sends the token in an
+  `X-CSRFToken` header).
+
 ## HTTP API
 
 Every response, including errors, is JSON.
@@ -256,9 +288,14 @@ Every response, including errors, is JSON.
 | Method | Endpoint    | Description                                                        |
 | ------ | ----------- | ----------------------------------------------------------------- |
 | `GET`  | `/`         | Serves the single-page UI.                                        |
-| `POST` | `/analyze`  | Upload an image (`image` field, `multipart/form-data`), get a diagnosis with Grad-CAM overlay, top-3, and OOD check. Optional `model` field selects an architecture; optional `latitude`/`longitude` tag the scan for the Map view. Rate-limited (default 10/minute, 100/day per IP). |
-| `GET`  | `/history`  | Recent scans with decoded `top3`. No filenames, paths or hashes; coordinates rounded to `COORD_PRECISION` places (default 2, about 1 km). Query: `?limit=N` (1–200). |
-| `GET`  | `/stats`    | Summary stats (total scans, total uploads, top diseases).         |
+| `POST` | `/analyze`  | **Signed in.** Upload an image (`image` field, `multipart/form-data`), get a diagnosis with Grad-CAM overlay, top-3, and OOD check. The photo and heatmap are kept with the scan. Optional `model` field selects an architecture; optional `latitude`/`longitude` tag the scan. Rate-limited (default 10/minute, 100/day per IP). |
+| `GET`  | `/history`  | **Signed in.** Your own scans, newest first, with decoded `top3`. Never filenames, paths or hashes. Query: `?limit=N` (1–200). |
+| `GET`  | `/scans/<id>` | **Signed in, owner only.** Replays a saved result: diagnosis, advice, model, photo and heatmap URLs. `DELETE` removes the scan and its files. |
+| `GET`  | `/scans/<id>/photo`, `/scans/<id>/heatmap` | **Owner only.** The kept images, sent with `Cache-Control: private, no-store`. |
+| `GET`  | `/stats`    | **Signed in.** Your totals and most-detected diseases. |
+| `GET/POST` | `/auth/*` | `me`, `csrf`, `signup`, `login`, `login/mfa`, `logout`, `verify-email`, `resend-verification`, `forgot-password`, `reset-password`. |
+| `POST/PATCH/GET` | `/account/*` | `profile`, `password`, `role`, `mfa/setup`, `mfa/enable`, `mfa/disable`, `mfa/recovery-codes`, `export`, `delete`. |
+| `GET/POST` | `/admin/role-requests` | **Admins.** Professional role requests and approve/reject. |
 | `GET`  | `/models`   | Every trained model currently loaded, for the UI's model selector. |
 | `GET`  | `/model-comparison` | Head-to-head benchmark results written by `benchmark_models.py`, or `available: false` if none has been run. |
 | `GET`  | `/model-info` | What is loaded: trained model vs demo, training metadata, OOD gate configuration. Backs the Profile view. |
@@ -285,6 +322,7 @@ curl -X POST http://localhost:5000/analyze \
 - **413** — `file_too_large` (over `MAX_UPLOAD_MB`, default 16).
 - **422** — `ood_rejected`: the image doesn't look like a rice leaf. Includes a
   `rice_score` (0–100 similarity).
+- **401** — `not_signed_in`.
 - **429** — `rate_limited`.
 - **500** — `upload_failed`, `classification_failed`, or `unknown_disease_id`
   when the model predicts a class missing from the disease table. The server
@@ -292,8 +330,8 @@ curl -X POST http://localhost:5000/analyze \
 - **503** — `model_unavailable`: no model is loaded and the demo classifier is
   off (always the case in production).
 
-Every non-200 response removes the uploaded file, and the upload row too if
-it was new, so rejected images leave nothing behind.
+A photo is only kept after a successful diagnosis; every other outcome
+deletes the temporary file and writes no rows.
 
 ---
 
@@ -582,6 +620,9 @@ ones a host needs:
 | `WEIGHTS_BASE_URL` | Where the weights are downloaded from when they are not baked into the image (an HF model repo, a GitHub release). |
 | `ENABLED_MODELS` | Each model costs memory in the worker; one or two fit a small server. |
 | `TRUSTED_PROXIES` | Number of proxies in front of the app (default 1 in production), so rate limits see visitor IPs. |
+| `PHOTO_DIR` | Kept photos and heatmaps. Mount a **persistent volume** here; a container's own disk is wiped on redeploy. |
+| `MAIL_BACKEND`, `SMTP_*`, `MAIL_FROM` | Real email for confirmation and reset links (`console` only logs them). |
+| `PUBLIC_BASE_URL` | Your site's address, used in emailed links. |
 | `RATELIMIT_STORAGE_URI` | `memory://` is per process; use Redis when running several containers. |
 
 ### 3. Why one worker
@@ -606,15 +647,21 @@ Managed hosts provide it; on your own server put nginx or Caddy in front.
 - **Content-addressed uploads.** Every upload is SHA-256 hashed; a repeated
   image reuses its existing `uploads` row.
 - **Parameterized SQL only.** All database access goes through SQLAlchemy.
-- **Zero-footprint storage (for now).** Images are deleted from disk right after
-  inference; only the hash and scan metadata persist. Keeping photos is planned
-  together with accounts, because a stored photo needs an owner and access control.
-- **Nothing left behind on failure.** OOD rejection, a missing model and
-  classification errors all delete the file and the new upload row.
+- **Photos are private to their owner.** Kept photos and heatmaps live outside
+  the public `static/` folder, under keys that never contain user input, and are
+  streamed only after an ownership check, with `no-store` caching.
+- **Nothing left behind on failure.** Only a successful diagnosis keeps the photo
+  and writes rows; rejections and errors delete the temporary file.
+- **Accounts.** Passwords are hashed (Werkzeug scrypt); sessions use HttpOnly,
+  SameSite cookies (Secure in production); CSRF tokens on every change request;
+  sign-in rate limits; optional TOTP two-step sign-in with replay protection
+  and hashed single-use recovery codes. MFA secrets are stored unencrypted in
+  the database for now; encrypting them is on the roadmap.
 - **No fake diagnoses in production.** The random demo classifier only runs when
   `ALLOW_MOCK` is on, which production forbids.
-- **Public history is scrubbed.** `/history` omits filenames, paths and hashes,
-  and rounds coordinates (default 2 decimal places, about 1 km).
+- **History never exposes file identity.** `/history` omits filenames, paths and
+  hashes. Your own coordinates keep full precision; public views (phase 2) will
+  round them to `COORD_PRECISION` places.
 - **Abuse limits.** `/analyze` is rate-limited per IP; errors are JSON.
 - **No silent substitution.** A predicted class missing from the disease table
   returns HTTP 500 `unknown_disease_id`, never another disease's advice.

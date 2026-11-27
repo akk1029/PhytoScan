@@ -17,6 +17,8 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+PASSWORD = "correct horse battery"
+
 
 def _db_url(tmp_path):
     url = os.environ.get("TEST_DATABASE_URL")
@@ -30,7 +32,7 @@ def _db_url(tmp_path):
 def make_app(tmp_path, monkeypatch):
     """Build an app with test settings; pass overrides per test."""
     import app as app_module
-    from database.models import Scan, Upload, db
+    from database.models import Scan, Upload, User, db
 
     monkeypatch.setattr(app_module.time, "sleep", lambda *_: None)   # demo classifier delay
     created = []
@@ -38,13 +40,17 @@ def make_app(tmp_path, monkeypatch):
     def _make(**overrides):
         cfg = {
             "TESTING": True,
+            "SECRET_KEY": "test-secret",
             "SQLALCHEMY_DATABASE_URI": _db_url(tmp_path),
             "AUTO_MIGRATE": True,
             "UPLOAD_FOLDER": str(tmp_path / "uploads"),
+            "PHOTO_DIR": str(tmp_path / "photos"),
             "ENABLED_MODELS": set(),
             "ALLOW_MOCK": True,
             "RATELIMIT_ENABLED": False,
             "TRUSTED_PROXIES": 0,
+            "WTF_CSRF_ENABLED": False,
+            "MAIL_BACKEND": "console",
         }
         cfg.update(overrides)
         application = app_module.create_app(overrides=cfg, load_models=False)
@@ -58,13 +64,35 @@ def make_app(tmp_path, monkeypatch):
         with application.app_context():
             db.session.query(Scan).delete()
             db.session.query(Upload).delete()
+            db.session.query(User).delete()
             db.session.commit()
             db.engine.dispose()
 
 
+def signup(client, email="farmer@example.com", name="Ana", role="farmer", **extra):
+    r = client.post("/auth/signup", json={"email": email, "display_name": name,
+                                          "password": PASSWORD, "role": role, **extra})
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()["user"]
+
+
 @pytest.fixture
-def client(make_app):
-    return make_app().test_client()
+def app(make_app):
+    return make_app()
+
+
+@pytest.fixture
+def anon(app):
+    """A visitor who is not signed in."""
+    return app.test_client()
+
+
+@pytest.fixture
+def client(app):
+    """A signed-in farmer."""
+    c = app.test_client()
+    signup(c)
+    return c
 
 
 def image_bytes(fmt="PNG", size=(64, 64), color=(60, 140, 60)) -> bytes:

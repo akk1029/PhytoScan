@@ -122,36 +122,35 @@ class DBHelper:
     # ── Uploads ──────────────────────────────────────────────────────
 
     @staticmethod
-    def find_upload_by_hash(sha256: str) -> Optional[dict]:
-        """Return the existing upload row (as a dict) for this file, if any."""
-        u = db.session.scalar(select(Upload).where(Upload.sha256 == sha256))
-        return None if u is None else {"id": u.id, "sha256": u.sha256, "filename": u.filename}
+    def find_upload_by_hash(sha256: str, user_id: Optional[int] = None) -> Optional[Upload]:
+        """This person's existing upload of the same file, if any."""
+        return db.session.scalar(select(Upload).where(
+            Upload.sha256 == sha256, Upload.user_id == user_id))
 
     @staticmethod
     def save_upload(sha256: str, filename: str, original_name: str,
-                    filepath: str, size_kb: float, mime_type: str = "image/jpeg") -> int:
+                    filepath: str, size_kb: float, mime_type: str = "image/jpeg",
+                    user_id: Optional[int] = None, photo_key: Optional[str] = None) -> int:
         """Insert a new upload record and return its id."""
         u = Upload(sha256=sha256, filename=filename, original_name=original_name,
-                   filepath=filepath, file_size_kb=size_kb, mime_type=mime_type)
+                   filepath=filepath, file_size_kb=size_kb, mime_type=mime_type,
+                   user_id=user_id, photo_key=photo_key)
         db.session.add(u)
         db.session.commit()
         return u.id
-
-    @staticmethod
-    def delete_upload_if_unused(upload_id: int) -> None:
-        """Remove an upload row that no scan refers to (a rejected image)."""
-        u = db.session.get(Upload, upload_id)
-        if u is not None and not u.scans:
-            db.session.delete(u)
-            db.session.commit()
 
     # ── Scans ─────────────────────────────────────────────────────────
 
     @staticmethod
     def save_scan(upload_id: int, crop: str, result: dict, disease_info: dict,
-                  latitude: Optional[float] = None, longitude: Optional[float] = None) -> int:
+                  latitude: Optional[float] = None, longitude: Optional[float] = None,
+                  user_id: Optional[int] = None, heatmap_key: Optional[str] = None) -> int:
         """Persist a classification result. Returns the new scan id."""
+        ood = result.get("ood") or {}
         s = Scan(
+            user_id=user_id,
+            heatmap_key=heatmap_key,
+            rice_score=ood.get("rice_score"),
             upload_id=upload_id,
             crop=crop,
             disease_id=result["disease_id"],
@@ -170,16 +169,17 @@ class DBHelper:
 
     @staticmethod
     def get_scan_history(limit: int = 50, crop: Optional[str] = None,
-                         coord_precision: Optional[int] = 2) -> list:
+                         coord_precision: Optional[int] = 2,
+                         user_id: Optional[int] = None) -> list:
         """
-        Recent scans, newest first, safe to send to any client.
+        Recent scans of one person, newest first.
 
-        Deliberately excludes the upload's filename, path and SHA-256: they
-        identify the person's file and served no purpose in the UI.
+        Never includes the upload's filename, path or SHA-256.
         Coordinates are rounded to `coord_precision` decimal places
         (2 is about 1.1 km); pass None to keep full precision.
         """
-        q = select(Scan).order_by(Scan.scanned_at.desc(), Scan.id.desc()).limit(limit)
+        q = (select(Scan).where(Scan.user_id == user_id)
+             .order_by(Scan.scanned_at.desc(), Scan.id.desc()).limit(limit))
         if crop:
             q = q.where(Scan.crop == crop)
         return [{
@@ -195,7 +195,26 @@ class DBHelper:
             "latitude": _round(s.latitude, coord_precision),
             "longitude": _round(s.longitude, coord_precision),
             "scanned_at": _ts(s.scanned_at),
+            "has_photo": bool(s.upload and s.upload.photo_key),
         } for s in db.session.scalars(q)]
+
+    @staticmethod
+    def get_owned_scan(scan_id: int, user_id: int) -> Optional[Scan]:
+        """The scan, only if this person owns it."""
+        s = db.session.get(Scan, scan_id)
+        return s if s is not None and s.user_id == user_id else None
+
+    @staticmethod
+    def delete_scan(scan: Scan, storage) -> None:
+        """Delete a scan, its heatmap, and its photo if no other scan uses it."""
+        upload = scan.upload
+        storage.delete(scan.heatmap_key)
+        db.session.delete(scan)
+        db.session.flush()
+        if upload is not None and not upload.scans:
+            storage.delete(upload.photo_key)
+            db.session.delete(upload)
+        db.session.commit()
 
     @staticmethod
     def get_scan_by_id(scan_id: int) -> Optional[dict]:
@@ -242,29 +261,33 @@ class DBHelper:
     # ── Analytics ─────────────────────────────────────────────────────
 
     @staticmethod
-    def get_detection_counts(crop: str) -> dict:
+    def get_detection_counts(crop: str, user_id: Optional[int] = None) -> dict:
         """
-        How many times each disease has been diagnosed by THIS instance.
+        How many times each disease was diagnosed in this person's scans.
         Counts, not prevalence: never present these numbers as percentages.
         """
         cnt = func.count().label("cnt")
         rows = db.session.execute(
             select(Scan.disease_name, cnt)
-            .where(Scan.crop == crop, Scan.disease_id != "healthy")
+            .where(Scan.crop == crop, Scan.disease_id != "healthy", Scan.user_id == user_id)
             .group_by(Scan.disease_name)
             .order_by(cnt.desc()))
         return {name: n for name, n in rows}
 
     @staticmethod
-    def get_summary_stats() -> dict:
+    def get_summary_stats(user_id: Optional[int] = None) -> dict:
+        """One person's totals and most-detected diseases."""
         cnt = func.count().label("cnt")
         breakdown = db.session.execute(
             select(Scan.crop, Scan.disease_id, cnt)
+            .where(Scan.user_id == user_id)
             .group_by(Scan.crop, Scan.disease_id)
             .order_by(cnt.desc())
             .limit(10))
         return {
-            "total_scans": db.session.scalar(select(func.count()).select_from(Scan)),
-            "total_uploads": db.session.scalar(select(func.count()).select_from(Upload)),
+            "total_scans": db.session.scalar(
+                select(func.count()).select_from(Scan).where(Scan.user_id == user_id)),
+            "total_uploads": db.session.scalar(
+                select(func.count()).select_from(Upload).where(Upload.user_id == user_id)),
             "top_diseases": [{"crop": c, "disease_id": d, "cnt": n} for c, d, n in breakdown],
         }

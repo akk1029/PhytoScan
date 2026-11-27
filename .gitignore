@@ -63,3 +63,6 @@ desktop.ini
 
 # ── Tests ──
 .pytest_cache/
+
+# ── Kept scan photos and heatmaps (personal data) ──
+storage/

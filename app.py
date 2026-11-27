@@ -8,9 +8,12 @@ and production:
     gunicorn -c gunicorn.conf.py wsgi:app     production (see Dockerfile)
     flask --app manage db upgrade      apply database migrations
 
-Every setting comes from config.py (environment variables).
+Every setting comes from config.py (environment variables). Accounts live in
+auth.py; scanning and history require a signed-in account, and every scan,
+photo and heatmap belongs to the person who made it.
 """
 
+import base64
 import hashlib
 import json
 import logging
@@ -19,10 +22,11 @@ import random
 import time
 import uuid
 
-from flask import Blueprint, Flask, current_app, jsonify, render_template, request
-from flask_limiter import Limiter
-from flask_limiter.util import get_remote_address
-from flask_migrate import Migrate, upgrade as migrate_upgrade
+from flask import (Blueprint, Flask, current_app, jsonify, render_template, request,
+                   send_file)
+from flask_login import current_user, login_required
+from flask_migrate import upgrade as migrate_upgrade
+from flask_wtf.csrf import CSRFError
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy import event, text
 from sqlalchemy.engine import Engine
@@ -31,22 +35,24 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 
+import auth
 from config import BASE_DIR, Config
 from database.db import DBHelper, seed_reference_tables
 from database.models import db
+from extensions import csrf, limiter, login_manager, migrate
 from models.model_loader import (
-    DEFAULT_MODEL, OODRejection, available_models, get_classifier,
+    DEFAULT_MODEL, MODEL_SPECS, OODRejection, available_models, get_classifier,
     load_all_models, loaded_model_keys,
 )
+from storage import get_storage
 
 logger = logging.getLogger(__name__)
 
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
 VALID_CROPS = {"rice"}  # paddy only
 MIGRATIONS_DIR = os.path.join(BASE_DIR, "migrations")
+MIME = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
 
-migrate = Migrate()
-limiter = Limiter(key_func=get_remote_address)
 bp = Blueprint("main", __name__)
 
 
@@ -81,18 +87,25 @@ def create_app(overrides: dict = None, load_models: bool = True) -> Flask:
     if app.config["APP_ENV"] == "production" and \
             app.config["SECRET_KEY"] in ("", "dev-only-insecure-key"):
         raise RuntimeError("SECRET_KEY must be set when APP_ENV=production")
+    if app.config["APP_ENV"] == "production" and app.config["MAIL_BACKEND"] == "console":
+        logger.warning("MAIL_BACKEND=console in production: verification and reset "
+                       "emails are only written to the log. Configure SMTP.")
 
     hops = app.config["TRUSTED_PROXIES"]
     if hops:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=hops, x_proto=hops, x_host=hops)
 
     os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+    os.makedirs(app.config["PHOTO_DIR"], exist_ok=True)
 
     db.init_app(app)
-    # Batch mode lets future ALTER TABLE migrations run on SQLite too.
+    # Batch mode lets ALTER TABLE migrations run on SQLite too.
     migrate.init_app(app, db, directory=MIGRATIONS_DIR, render_as_batch=True)
     limiter.init_app(app)
+    csrf.init_app(app)
+    login_manager.init_app(app)
     app.register_blueprint(bp)
+    app.register_blueprint(auth.bp)
     _register_error_handlers(app)
 
     with app.app_context():
@@ -112,6 +125,11 @@ def create_app(overrides: dict = None, load_models: bool = True) -> Flask:
 def _register_error_handlers(app: Flask) -> None:
     """Every error leaves the server as JSON, never as an HTML error page."""
 
+    @app.errorhandler(CSRFError)
+    def csrf_failed(_e):
+        return jsonify({"error": "csrf_failed",
+                        "message": "Your session expired. Reload the page and try again."}), 400
+
     @app.errorhandler(413)
     def too_large(_e):
         mb = current_app.config["MAX_UPLOAD_MB"]
@@ -121,7 +139,7 @@ def _register_error_handlers(app: Flask) -> None:
     @app.errorhandler(429)
     def rate_limited(e):
         return jsonify({"error": "rate_limited",
-                        "message": "Too many scans in a short time. Wait a minute and try again.",
+                        "message": "Too many attempts in a short time. Wait a minute and try again.",
                         "limit": str(getattr(e, "description", ""))}), 429
 
     @app.errorhandler(HTTPException)
@@ -164,11 +182,7 @@ def is_real_image(filepath: str) -> bool:
 
 
 def parse_coords(form) -> tuple:
-    """
-    Read the optional latitude/longitude the client may attach to a scan.
-    Location is opt-in; anything missing, malformed, or out of WGS84 range
-    is discarded rather than stored.
-    """
+    """Optional opt-in latitude/longitude; anything invalid is discarded."""
     try:
         lat = float(form["latitude"])
         lng = float(form["longitude"])
@@ -181,61 +195,64 @@ def parse_coords(form) -> tuple:
 
 
 def delete_upload_file(filepath: str) -> None:
-    """Remove the uploaded image from disk; called on every exit path."""
+    """Remove a temporary upload from disk; called on every exit path."""
     try:
         if filepath and os.path.exists(filepath):
             os.remove(filepath)
-            logger.info("Auto-deleted upload: %s", filepath)
     except Exception as exc:
         logger.warning("Could not delete upload file %s: %s", filepath, exc)
 
 
 def save_temp_upload(file) -> str:
-    """Save the upload under a random name; returns its path."""
+    """Save the upload under a random name for analysis; returns its path."""
     ext = file.filename.rsplit(".", 1)[1].lower()
     tmp_path = os.path.join(current_app.config["UPLOAD_FOLDER"], f"tmp_{uuid.uuid4().hex}.{ext}")
     file.save(tmp_path)
     return tmp_path
 
 
-def register_upload(tmp_path: str, original_name: str) -> tuple:
+def keep_photo(tmp_path: str, original_name: str, user_id: int) -> int:
     """
-    Give a validated temp file its final name and its uploads row.
-    A file seen before (same SHA-256) reuses the existing row.
-    Returns (upload_id, final_path, created_new_row).
+    Move an analysed photo into storage under its owner and return the
+    upload id. The same person uploading the same file again reuses the
+    stored copy.
     """
     ext = original_name.rsplit(".", 1)[1].lower()
     digest = sha256_of_file(tmp_path)
-    size_kb = os.path.getsize(tmp_path) / 1024
+    store = get_storage()
 
-    final_name = f"{digest[:16]}_{secure_filename(original_name)}"
-    final_path = os.path.join(current_app.config["UPLOAD_FOLDER"], final_name)
-    if os.path.exists(final_path):
-        os.remove(final_path)
-    os.rename(tmp_path, final_path)
+    existing = DBHelper.find_upload_by_hash(digest, user_id)
+    if existing is not None and existing.photo_key and store.path_for(existing.photo_key):
+        delete_upload_file(tmp_path)
+        return existing.id
 
-    existing = DBHelper.find_upload_by_hash(digest)
-    if existing:
-        logger.info("Known hash, reusing upload row: %s", digest[:12])
-        return existing["id"], final_path, False
-
-    mime_map = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
-    upload_id = DBHelper.save_upload(
-        sha256=digest, filename=final_name, original_name=original_name,
-        filepath=final_path, size_kb=round(size_kb, 2),
-        mime_type=mime_map.get(ext, "image/jpeg"),
+    size_kb = round(os.path.getsize(tmp_path) / 1024, 2)
+    key = store.new_key(user_id, ext)
+    store.put_file(key, tmp_path)
+    if existing is not None:                     # row survived, file did not
+        existing.photo_key, existing.filepath = key, key
+        db.session.commit()
+        return existing.id
+    return DBHelper.save_upload(
+        sha256=digest, filename=key.rsplit("/", 1)[-1],
+        original_name=secure_filename(original_name) or f"photo.{ext}",
+        filepath=key, size_kb=size_kb, mime_type=MIME.get(ext, "image/jpeg"),
+        user_id=user_id, photo_key=key,
     )
-    return upload_id, final_path, True
 
 
-def discard_upload(upload_id: int, filepath: str, created: bool) -> None:
-    """
-    Undo an upload whose scan never happened (rejected or failed), so the
-    uploads table only holds files that produced a scan.
-    """
-    delete_upload_file(filepath)
-    if created:
-        DBHelper.delete_upload_if_unused(upload_id)
+def keep_heatmap(data_uri: str, user_id: int):
+    """Store the Grad-CAM overlay (a base64 PNG data URI); returns its key."""
+    if not data_uri or not data_uri.startswith("data:image/png;base64,"):
+        return None
+    try:
+        png = base64.b64decode(data_uri.split(",", 1)[1], validate=True)
+    except (ValueError, base64.binascii.Error):
+        return None
+    store = get_storage()
+    key = store.new_key(user_id, "png", suffix="_heatmap")
+    store.put_bytes(key, png)
+    return key
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -289,6 +306,43 @@ def _read_json_artifact(name: str):
         return None
 
 
+def _model_label(key: str) -> str:
+    if key == "mock":
+        return "Demo classifier (no trained model)"
+    return MODEL_SPECS.get(key, {}).get("label", key)
+
+
+def _context(user_id: int) -> dict:
+    """Food-security figures and this person's detection counts."""
+    food_sec = DBHelper.get_food_security("rice") or {}
+    annual_loss = food_sec.get("annual_loss_pct") or 30
+    avg_yield = food_sec.get("average_yield_t_ha") or 4.5
+    return {
+        "food_security": food_sec,
+        "stats": {
+            # Counts of this person's own diagnoses, not regional prevalence.
+            "detections": DBHelper.get_detection_counts("rice", user_id),
+            "yield_data": {
+                "labels": ["Potential Yield", "Average Actual", "With Disease Loss"],
+                "values": [food_sec.get("yield_potential_t_ha") or 10, avg_yield,
+                           round(avg_yield * (1 - annual_loss / 100), 1)],
+            },
+            "annual_loss_billion": food_sec.get("annual_loss_billion_usd") or 75,
+            "loss_pct": annual_loss,
+        },
+    }
+
+
+def _disease_block(info: dict, confidence: float, affected: float, top3: list) -> dict:
+    return {
+        "name": info["name"], "id": info["disease_id"], "pathogen": info["pathogen"],
+        "severity": info["severity"], "confidence": confidence,
+        "affected_area_pct": affected, "symptoms": info["symptoms"],
+        "treatment": info["treatment"], "prevention": info["prevention"],
+        "color": info["color"], "top3": top3,
+    }
+
+
 # ══════════════════════════════════════════════════════════════════════
 # Routes
 # ══════════════════════════════════════════════════════════════════════
@@ -308,8 +362,7 @@ def healthz():
     except Exception:
         db_ok = False
     models_loaded = loaded_model_keys()
-    can_diagnose = bool(models_loaded) or current_app.config["ALLOW_MOCK"]
-    ok = db_ok and can_diagnose
+    ok = db_ok and (bool(models_loaded) or current_app.config["ALLOW_MOCK"])
     return jsonify({
         "status": "ok" if ok else "unavailable",
         "database": db_ok,
@@ -319,6 +372,7 @@ def healthz():
 
 
 @bp.route("/analyze", methods=["POST"])
+@login_required
 @limiter.limit(lambda: current_app.config["RATELIMIT_ANALYZE"])
 def analyze():
     if "image" not in request.files:
@@ -335,32 +389,26 @@ def analyze():
         return jsonify({"error": "invalid_file_type",
                         "message": "Use a JPG, PNG or WEBP image."}), 400
 
-    filepath = save_temp_upload(file)
-    if not is_real_image(filepath):
-        delete_upload_file(filepath)
+    tmp = save_temp_upload(file)
+    if not is_real_image(tmp):
+        delete_upload_file(tmp)
         return jsonify({"error": "invalid_image",
                         "message": "That file is not a readable image."}), 400
 
-    try:
-        upload_id, filepath, created = register_upload(filepath, file.filename)
-    except Exception:
-        logger.exception("Upload failed")
-        delete_upload_file(filepath)
-        return jsonify({"error": "upload_failed", "message": "The upload could not be saved."}), 500
-
     disease_list = DBHelper.get_all_diseases_for_crop("rice")
     if not disease_list:
-        discard_upload(upload_id, filepath, created)
+        delete_upload_file(tmp)
         return jsonify({"error": "no_reference_data",
                         "message": "No disease data found in the database."}), 500
-    simple_list = [{"disease_id": d["disease_id"]} for d in disease_list]
 
-    # OOD rejection is caught before any scan record is written.
+    # Classify first. Only a successful diagnosis keeps the photo and
+    # writes rows, so a rejected image leaves nothing behind.
     requested_model = (request.form.get("model") or "").strip() or None
     try:
-        result = classify(filepath, simple_list, model_key=requested_model)
+        result = classify(tmp, [{"disease_id": d["disease_id"]} for d in disease_list],
+                          model_key=requested_model)
     except OODRejection as ood:
-        discard_upload(upload_id, filepath, created)
+        delete_upload_file(tmp)
         return jsonify({
             "error": "ood_rejected",
             "message": ("This image doesn't look like a rice leaf. "
@@ -369,13 +417,13 @@ def analyze():
             "detail": f"Image similarity score: {ood.rice_score:.0f}/100",
         }), 422
     except ModelUnavailable:
-        discard_upload(upload_id, filepath, created)
+        delete_upload_file(tmp)
         logger.error("Scan refused: no model loaded and ALLOW_MOCK is off")
         return jsonify({"error": "model_unavailable",
                         "message": "Diagnosis is unavailable right now. Please try again later."}), 503
     except Exception:
         logger.exception("Classification failed")
-        discard_upload(upload_id, filepath, created)
+        delete_upload_file(tmp)
         return jsonify({"error": "classification_failed",
                         "message": "The image could not be analyzed."}), 500
 
@@ -385,7 +433,7 @@ def analyze():
         # another disease's advice would be far worse than failing.
         logger.error("No disease record for predicted id %r; refusing to guess.",
                      result["disease_id"])
-        discard_upload(upload_id, filepath, created)
+        delete_upload_file(tmp)
         return jsonify({
             "error": "unknown_disease_id",
             "message": ("The model predicted a class that is missing from the "
@@ -394,73 +442,115 @@ def analyze():
             "disease_id": result["disease_id"],
         }), 500
 
+    try:
+        upload_id = keep_photo(tmp, file.filename, current_user.id)
+        heatmap_key = keep_heatmap(result.get("gradcam_overlay"), current_user.id)
+    except Exception:
+        logger.exception("Could not store the photo")
+        delete_upload_file(tmp)
+        return jsonify({"error": "storage_failed", "message": "The photo could not be saved."}), 500
+
     latitude, longitude = parse_coords(request.form)
     scan_id = DBHelper.save_scan(upload_id, "rice", result, disease_info,
-                                 latitude=latitude, longitude=longitude)
-
-    # Zero-footprint storage, for now: the photo is deleted as soon as the
-    # diagnosis exists. Keeping photos arrives with accounts (phase 1),
-    # because a stored photo needs an owner and access control.
-    delete_upload_file(filepath)
-
-    food_sec = DBHelper.get_food_security("rice") or {}
-    # Detection COUNTS from this instance's history, not regional prevalence.
-    detections = DBHelper.get_detection_counts("rice")
-
-    annual_loss = food_sec.get("annual_loss_pct") or 30
-    avg_yield = food_sec.get("average_yield_t_ha") or 4.5
-    yield_data = {
-        "labels": ["Potential Yield", "Average Actual", "With Disease Loss"],
-        "values": [
-            food_sec.get("yield_potential_t_ha") or 10,
-            avg_yield,
-            round(avg_yield * (1 - annual_loss / 100), 1),
-        ],
-    }
+                                 latitude=latitude, longitude=longitude,
+                                 user_id=current_user.id, heatmap_key=heatmap_key)
 
     return jsonify({
         "scan_id": scan_id,
         "crop": "rice",
-        "disease": {
-            "name": disease_info["name"],
-            "id": disease_info["disease_id"],
-            "pathogen": disease_info["pathogen"],
-            "severity": disease_info["severity"],
-            "confidence": result["confidence"],
-            "affected_area_pct": result["affected_area_pct"],
-            "symptoms": disease_info["symptoms"],
-            "treatment": disease_info["treatment"],
-            "prevention": disease_info["prevention"],
-            "color": disease_info["color"],
-            "top3": result.get("top3", []),
-        },
+        "disease": _disease_block(disease_info, result["confidence"],
+                                  result["affected_area_pct"], result.get("top3", [])),
         "model_source": result.get("source", "mock"),
         "model_label": result.get("model_label", "Demo classifier"),
         "model_requested": requested_model,
         "ood": result.get("ood"),
         "gradcam_overlay": result.get("gradcam_overlay"),
-        "food_security": food_sec,
-        "stats": {
-            "detections": detections,
-            "yield_data": yield_data,
-            "annual_loss_billion": food_sec.get("annual_loss_billion_usd") or 75,
-            "loss_pct": annual_loss,
-        },
+        "photo_url": f"/scans/{scan_id}/photo",
+        "heatmap_url": f"/scans/{scan_id}/heatmap" if heatmap_key else None,
+        **_context(current_user.id),
     })
 
 
 @bp.route("/history", methods=["GET"])
+@login_required
 def history():
-    """Recent scans, scrubbed of file identity, coordinates rounded."""
+    """The signed-in person's own scans, newest first."""
     raw = request.args.get("limit", "50")
     try:
         limit = int(raw)
     except ValueError:
         return jsonify({"error": "bad_request", "message": "limit must be a whole number."}), 400
     limit = max(1, min(limit, 200))
-    scans = DBHelper.get_scan_history(
-        limit=limit, crop="rice", coord_precision=current_app.config["COORD_PRECISION"])
+    # Your own scans keep full coordinate precision; public views (phase 2) round them.
+    scans = DBHelper.get_scan_history(limit=limit, crop="rice", coord_precision=None,
+                                      user_id=current_user.id)
     return jsonify({"scans": scans, "count": len(scans)})
+
+
+@bp.route("/scans/<int:scan_id>", methods=["GET"])
+@login_required
+def scan_detail(scan_id: int):
+    """Replay a stored result: diagnosis, advice, photo and heatmap."""
+    s = DBHelper.get_owned_scan(scan_id, current_user.id)
+    if s is None:
+        return jsonify({"error": "not_found", "message": "That scan does not exist."}), 404
+    info = DBHelper.get_disease_info(s.crop, s.disease_id) or {
+        "name": s.disease_name, "disease_id": s.disease_id, "pathogen": "", "severity": s.severity,
+        "symptoms": "", "treatment": [], "prevention": [], "color": "#95a5a6"}
+    has_photo = bool(s.upload and s.upload.photo_key and get_storage().path_for(s.upload.photo_key))
+    has_heatmap = bool(s.heatmap_key and get_storage().path_for(s.heatmap_key))
+    return jsonify({
+        "scan_id": s.id,
+        "crop": s.crop,
+        "scanned_at": s.scanned_at.strftime("%Y-%m-%d %H:%M:%S"),
+        "latitude": s.latitude,
+        "longitude": s.longitude,
+        "disease": _disease_block(info, s.confidence, s.affected_area,
+                                  json.loads(s.top3_json or "[]")),
+        "model_source": s.model_source,
+        "model_label": _model_label(s.model_source),
+        "ood": {"rice_score": s.rice_score} if s.rice_score is not None else None,
+        "photo_url": f"/scans/{s.id}/photo" if has_photo else None,
+        "heatmap_url": f"/scans/{s.id}/heatmap" if has_heatmap else None,
+    })
+
+
+@bp.route("/scans/<int:scan_id>", methods=["DELETE"])
+@login_required
+def scan_delete(scan_id: int):
+    s = DBHelper.get_owned_scan(scan_id, current_user.id)
+    if s is None:
+        return jsonify({"error": "not_found", "message": "That scan does not exist."}), 404
+    DBHelper.delete_scan(s, get_storage())
+    return jsonify({"ok": True})
+
+
+def _send_stored(key, mimetype):
+    path = get_storage().path_for(key) if key else None
+    if path is None:
+        return jsonify({"error": "not_found", "message": "That image is no longer stored."}), 404
+    resp = send_file(path, mimetype=mimetype, max_age=0)
+    resp.headers["Cache-Control"] = "private, no-store"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
+
+
+@bp.route("/scans/<int:scan_id>/photo")
+@login_required
+def scan_photo(scan_id: int):
+    s = DBHelper.get_owned_scan(scan_id, current_user.id)
+    if s is None or s.upload is None:
+        return jsonify({"error": "not_found", "message": "That scan does not exist."}), 404
+    return _send_stored(s.upload.photo_key, s.upload.mime_type)
+
+
+@bp.route("/scans/<int:scan_id>/heatmap")
+@login_required
+def scan_heatmap(scan_id: int):
+    s = DBHelper.get_owned_scan(scan_id, current_user.id)
+    if s is None:
+        return jsonify({"error": "not_found", "message": "That scan does not exist."}), 404
+    return _send_stored(s.heatmap_key, "image/png")
 
 
 @bp.route("/models", methods=["GET"])
@@ -502,8 +592,9 @@ def model_info():
 
 
 @bp.route("/stats", methods=["GET"])
+@login_required
 def stats():
-    return jsonify(DBHelper.get_summary_stats())
+    return jsonify(DBHelper.get_summary_stats(current_user.id))
 
 
 if __name__ == "__main__":

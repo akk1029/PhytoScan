@@ -7,13 +7,14 @@ Last checked against the code on **2026-11-28**.
 
 Status legend: 🔴 broken / blocks hosting · 🟠 not built · 🟡 leftover / dead weight · 🔵 undecided · ✅ resolved
 
-**Where things stand:** phase 0 (the foundation) is built. The app has a
-config layer, SQLAlchemy models with Alembic migrations (SQLite locally,
-Postgres-ready), pinned dependencies, a Dockerfile, a health check, rate
-limits, JSON errors, scrubbed public history and a test suite with CI. Two
-things stand between it and a public deploy: the Docker image has not yet been
-built and run (Docker Desktop's VM would not start on this machine; CI builds
-it on the next push), and ResNet50's leaky rice check (item 10).
+**Where things stand:** phases 0 and 1 are built. On top of the hosting
+foundation (config, migrations, pinned dependencies, Dockerfile, health check,
+rate limits, CI), people now have accounts with optional two-step sign-in,
+verified professional roles, and a private history that keeps each scan's
+photo and heatmap. Before a public deploy: run the Docker image once
+(Docker Desktop's VM would not start on this machine), give kept photos a
+persistent home on the host, set up real email, and fix or hide ResNet50's
+leaky rice check.
 
 ---
 
@@ -25,11 +26,12 @@ start after phase 1.
 | Phase | What users get | Status |
 | --- | --- | --- |
 | **0. Foundation** | Nothing visible; makes hosting possible | ✅ built 2026-11-28 (Docker run unverified locally) |
-| **1. Accounts + private history** | Sign up and sign in, MFA, roles, see and reopen your own scans **with their photos** | 🟠 next |
-| **2. Sharing + public feed** | Share per scan (with an account default); a public feed; the map shows shared scans only | 🟠 |
+| **1. Accounts + private history** | Sign up and sign in, MFA, roles, see and reopen your own scans **with their photos** | ✅ built 2026-11-28 |
+| **2. Sharing + public feed** | Share per scan (with an account default); a public feed; the map shows shared scans only | 🟠 next |
 | **3. Notes** | Notes on your own scans, private or public, and on other people's public scans | 🟠 |
 | **4. Context-aware advice** | Weather- and location-based disease risk, treatment timing, outbreak charts, all from cited sources | 🟠 |
 | **5. Personalisation** | A field profile (location, variety, growth stage) shaping advice; nearby-outbreak alerts | 🟠 |
+| **Later: alert follow-up** | Mark an alert as solved (or "treated, watching"), with the date and what worked, so Alerts shows only what still needs attention | 🔵 idea, 2026-11-28 |
 
 ### Decisions made (2026-11-28)
 
@@ -61,22 +63,56 @@ start after phase 1.
   a "check local registration" note, because approvals differ by country. A
   person with agronomy knowledge should review the tables before launch.
 
-### Phase 1 plan (next)
+### Phase 1: what was built (2026-11-28)
 
-1. `users` table (email, password hash, display name, role, verified-role
-   flag, MFA secret, created/last-login), `scans.user_id`, photo storage path.
-2. Sign-up, sign-in, sign-out, email verification, password reset, sessions
-   (Flask-Login), CSRF protection, login rate limits.
-3. Optional TOTP MFA with recovery codes.
-4. Photo storage behind access checks: a photo is served only to its owner
-   (and, from phase 2, to everyone if shared).
-5. "My scans" list and a scan detail page that replays a stored result with
-   its photo and heatmap.
-6. Account settings: change password, MFA on/off, delete account (removes
-   scans and photos), export my data.
-7. ✅ Today's anonymous scans: **deleted** on 2026-11-28 (18 scans, 26 upload
-   rows) from `database/app.db`. Phase 1 starts with an empty history; every
-   new scan will belong to an account.
+- **Accounts** (`auth.py`): sign-up, sign-in with "keep me signed in" (30
+  days), sign-out; email confirmation and password-reset links (3 days and 1
+  hour; reset links work once); change password; one generic answer for a
+  wrong email or password; sign-in rate limits.
+- **Two-step sign-in:** TOTP from any authenticator app, set up from a QR code;
+  a code can't be reused; 10 hashed, single-use recovery codes.
+- **Roles:** farmer by default; agronomist, extension officer and researcher
+  are requested with evidence and approved by an admin (Profile → Role
+  requests). `flask --app manage make-admin EMAIL` creates the first admin.
+- **Kept photos and heatmaps** (`storage.py`): stored under `PHOTO_DIR`
+  outside `static/`, keyed by owner, streamed only to the owner. Only a
+  successful diagnosis keeps anything.
+- **Private history:** Home, Map, Alerts and stats show only your scans; any
+  scan opens a detail view with its photo, heatmap, diagnosis and advice, and
+  can be deleted (with its photo).
+- **Your data:** export as JSON; delete the account and everything in it.
+- **Security:** CSRF on every change request, HttpOnly/SameSite cookies
+  (Secure in production).
+- **Email:** `mailer.py` with a console backend for development and SMTP for
+  hosting (free-tier settings in `.env.example`).
+- **Tests:** 40 (24 new for accounts), plus a 12-step browser check of sign-up →
+  scan → saved scan → profile → MFA setup → sign-out → sign-in.
+- A test caught a real bug before it shipped: sign-out cleared the session after
+  Flask-Login marked the remember-me cookie for removal, so the cookie signed
+  the person straight back in. Fixed in `auth.py`.
+
+### Phase 1 follow-ups
+
+- 🟠 **Encrypt MFA secrets** at rest (they are plain text in the database).
+- 🟠 **Change email address** (with confirmation of the new one).
+- 🟠 **Sign out other devices** (revoke remember-me sessions).
+- 🟠 **S3-compatible photo storage** (Cloudflare R2, Backblaze B2) for hosts
+  without a persistent disk; `storage.py` keeps the interface small for it.
+- 🔵 **"Sign in with Google"** for one-tap sign-in.
+- 🔵 **Should unconfirmed accounts be limited?** Today they can scan; phase 2
+  should require a confirmed email to share publicly.
+
+### Phase 2 plan (next)
+
+1. `scans.visibility` (private / public) with an account-wide default and a
+   per-scan switch; sharing needs a confirmed email.
+2. Public feed of shared scans with photo, diagnosis, the author's name and
+   verified role badge.
+3. The map shows shared scans from everyone (coordinates rounded to
+   `COORD_PRECISION`) plus your own at full precision.
+4. Public scan pages; photos of shared scans served to everyone, private ones
+   still owner-only.
+5. Report a post; moderators can hide it (ground work for phase 3 notes).
 
 ---
 
@@ -151,7 +187,7 @@ Check each provider's current limits before deciding; free tiers change often.
 
 ## Changes since the last update
 
-### 2026-11-28 — Phase 0: foundation (uncommitted)
+### 2026-11-28 — Phase 0: foundation (commit `207f60d`)
 - **Config layer** (`config.py`, `.env.example`): every setting from
   environment variables; production refuses unsafe settings.
 - **Database:** SQLAlchemy models (`database/models.py`) and Alembic migrations
@@ -169,7 +205,7 @@ Check each provider's current limits before deciding; free tiers change often.
 - New libraries installed in `phytoscan_gpu`: Flask-SQLAlchemy, Flask-Migrate,
   Flask-Limiter, psycopg, python-dotenv, pytest. TensorFlow was untouched.
 
-### 2026-11-27 — Interface restyle (uncommitted)
+### 2026-11-27 — Interface restyle (commit `7ff1841`)
 - **Look:** kept the original green & white theme (solid green header) and moved
   to one quieter type system: Host Grotesk for text, JetBrains Mono for numbers.
   Sentence case everywhere, no tracked capitals, nothing under 13px, emojis
@@ -195,7 +231,7 @@ Check each provider's current limits before deciding; free tiers change often.
 - Design skills (taste-skill and classics) are installed under `.claude/skills/`
   and gitignored. Node.js 22+ and ffmpeg were installed for them.
 
-### 2026-11-15 — Models and OOD gate (commit `4fd1f92`, not yet pushed)
+### 2026-11-15 — Models and OOD gate (commit `4fd1f92`)
 - Trained ResNet50, MobileNetV2 and a from-scratch CNN on the same pipeline as
   VGG16 and benchmarked all four on the same 3,422 test images. Result: ResNet50
   leads (98.22% accuracy, macro F1 0.983); VGG16 95.35%. VGG16 is **not** the

@@ -3,14 +3,18 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>PhytoScan — Rice Leaf Disease Detection</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<title>PhytoScan | Rice leaf disease detection</title>
+<meta name="description" content="Upload a photo of a rice leaf to check it for 10 conditions, see where the model looked, and get treatment steps." />
+<meta name="theme-color" content="#1b6b34" />
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/bold/style.css" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
+  /* PhytoScan: the original green & white theme, set in one quiet type system.
+     Type pairing dealt by design-taste-frontend (software): Host Grotesk + JetBrains Mono. */
   :root {
-    /* Mockup palette — light, green & white */
     --green-900: #0f5226;
     --green-700: #1b6b34;
     --green-600: #1f7a3d;
@@ -26,16 +30,26 @@
 
     --ink: #1c2b22;
     --ink-2: #384a3f;
-    --muted: #6b7a70;
-    --faint: #97a49b;
+    --muted: #5e6c63;          /* a shade darker than before: 5:1 on the page ground */
+    --faint: #97a49b;          /* decoration only, never text */
 
     --red: #e5484d;
+    --red-text: #b23336;
     --red-tint: #fdeceb;
     --amber: #e0952a;
+    --amber-text: #8a5a10;
     --amber-tint: #fbf1df;
 
+    --sans: 'Host Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', monospace;
+
+    --r-lg: 14px;   /* cards */
+    --r-md: 10px;   /* panels inside cards, images */
+    --r-sm: 8px;    /* controls, buttons */
+    --btn-h: 48px;
+
     --shadow-sm: 0 1px 2px rgba(20,50,30,0.05), 0 1px 3px rgba(20,50,30,0.04);
-    --shadow-md: 0 4px 16px rgba(20,50,30,0.08);
+    --shadow-md: 0 8px 28px rgba(20,50,30,0.12);
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -44,642 +58,496 @@
   body {
     background: var(--page);
     color: var(--ink);
-    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.55;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
   }
+  .ph-bold { line-height: 1; }
+  .mono { font-family: var(--mono); }
 
-  /* App shell — centered mobile-app card on wide screens */
+  /* App shell: a centred phone-width column on wide screens */
   .app {
     max-width: 640px;
     margin: 0 auto;
-    background: var(--page);
     min-height: 100vh;
+    background: var(--page);
     box-shadow: 0 0 60px rgba(20,50,30,0.08);
-    padding-bottom: 4rem;
   }
 
   /* ── Header ── */
   header {
-    background: linear-gradient(160deg, var(--green-600) 0%, var(--green-900) 100%);
-    padding: 1.5rem 1.5rem 1.75rem;
-    display: flex; align-items: center; gap: 0.9rem;
+    background: var(--green-700);
     color: #fff;
-    position: relative;
+    padding: 1rem 1.25rem;
+    display: flex; align-items: center; gap: 0.75rem;
   }
   .logo-mark {
-    width: 44px; height: 44px;
-    background: rgba(255,255,255,0.16);
-    border: 1px solid rgba(255,255,255,0.25);
-    border-radius: 12px;
+    width: 36px; height: 36px; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center;
-    font-size: 1.4rem; flex-shrink: 0;
+    background: rgba(255,255,255,0.14);
+    border-radius: var(--r-sm); font-size: 1.1rem;
   }
-  .logo-text h1 {
-    font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1;
-  }
-  .logo-text h1 span { color: var(--green-300); }
-  .logo-text p {
-    font-family: 'DM Mono', monospace;
-    font-size: 0.6rem; font-weight: 400;
-    color: rgba(255,255,255,0.7); letter-spacing: 0.14em;
-    text-transform: uppercase; margin-top: 4px;
-  }
+  .logo-text h1 { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.1; }
+  .logo-text p { font-size: 0.8125rem; color: rgba(255,255,255,0.78); margin-top: 1px; }
   .header-badge {
     margin-left: auto;
-    font-family: 'DM Mono', monospace;
-    font-size: 0.58rem; color: #fff;
+    font-size: 0.8125rem; font-weight: 500;
     background: rgba(255,255,255,0.14);
-    border: 1px solid rgba(255,255,255,0.22);
-    padding: 0.35rem 0.7rem; border-radius: 999px;
-    letter-spacing: 0.08em; text-align: center; line-height: 1.4;
+    padding: 0.3rem 0.65rem; border-radius: 999px;
+    white-space: nowrap; max-width: 46%; overflow: hidden; text-overflow: ellipsis;
   }
 
   /* ── Layout ── */
-  main { padding: 1.25rem 1.25rem 0; }
+  main { padding: 0 1.25rem 1rem; }
 
-  .hero {
-    padding: 0.5rem 0.25rem 1.25rem;
-  }
-  .hero-label {
-    font-family: 'DM Mono', monospace;
-    font-size: 0.62rem; color: var(--green-600);
-    letter-spacing: 0.14em; text-transform: uppercase;
-    margin-bottom: 0.6rem;
-  }
+  .hero { padding: 1.75rem 0 1.25rem; }
+  .hero-label { font-size: 0.8125rem; font-weight: 500; color: var(--green-700); margin-bottom: 0.35rem; }
   .hero-title {
-    font-size: 1.55rem; font-weight: 800; line-height: 1.15;
-    color: var(--ink); margin-bottom: 0.6rem; letter-spacing: -0.02em;
+    font-size: 1.6rem; font-weight: 500; line-height: 1.2; letter-spacing: -0.025em;
+    color: var(--ink); margin-bottom: 0.5rem;
   }
-  .hero-title em { color: var(--green-600); font-style: normal; }
-  .hero-sub {
-    font-size: 0.9rem; color: var(--muted); line-height: 1.6;
-  }
+  .hero-sub { font-size: 1rem; color: var(--muted); max-width: 34rem; }
 
-  /* ── Cards / panels ── */
   .panel {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 16px;
+    border-radius: var(--r-lg);
     padding: 1.25rem;
     box-shadow: var(--shadow-sm);
     margin-bottom: 1rem;
   }
-
   .panel-title {
-    font-family: 'DM Mono', monospace;
-    font-size: 0.62rem; font-weight: 500;
-    color: var(--green-600); letter-spacing: 0.12em;
-    text-transform: uppercase; margin-bottom: 1rem;
+    font-size: 1rem; font-weight: 600; color: var(--ink);
+    letter-spacing: -0.005em; margin-bottom: 0.85rem;
+  }
+  .panel-title .count { font-weight: 400; color: var(--muted); margin-left: 0.35rem; }
+  .sub-label { font-size: 0.8125rem; font-weight: 500; color: var(--muted); margin-bottom: 0.5rem; }
+
+  /* ── Buttons: one primary per view, one secondary style, one text style ── */
+  .btn {
+    min-height: var(--btn-h); width: 100%;
+    padding: 0 1.25rem; border-radius: var(--r-sm);
+    font-family: var(--sans); font-size: 1rem; font-weight: 500;
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    cursor: pointer; text-decoration: none;
+    transition: background 150ms ease, border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+  }
+  .btn .ph-bold { font-size: 1.1rem; }
+  .btn-primary {
+    background: var(--green-600); color: #fff; border: 1px solid var(--green-600);
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--green-700); border-color: var(--green-700); transform: translateY(-1px); }
+  .btn-secondary {
+    background: var(--card); color: var(--ink); border: 1px solid var(--border-strong);
+  }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--green-500); color: var(--green-700); transform: translateY(-1px); }
+  .btn:active:not(:disabled) { transform: scale(0.98); }
+  .btn:disabled { background: var(--border); border-color: var(--border); color: var(--muted); cursor: not-allowed; }
+  .btn-row { display: grid; gap: 0.6rem; margin-top: 1rem; }
+  @media (min-width: 520px) { .btn-row.two { grid-template-columns: 1fr 1fr; } }
+
+  .btn-text {
+    min-height: 44px; padding: 0 0.6rem;
+    background: none; border: none; border-radius: var(--r-sm);
+    font-family: var(--sans); font-size: 0.9375rem; font-weight: 500; color: var(--green-700);
+    cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;
+  }
+  .btn-text:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .btn-text.danger { color: var(--red-text); }
+
+  .btn:focus-visible, .btn-text:focus-visible, .nav-item:focus-visible, select:focus-visible,
+  #drop-zone:focus-visible, .toggle-row input:focus-visible {
+    outline: 2px solid var(--green-600); outline-offset: 2px;
   }
 
-  /* ── Drop zone ── */
+  /* ── Upload ── */
   #drop-zone {
-    border: 2px dashed var(--border-strong);
-    border-radius: 14px;
-    padding: 2.5rem 1.5rem;
-    text-align: center;
-    cursor: pointer;
-    transition: all 0.18s ease;
+    border: 1.5px dashed var(--border-strong);
+    border-radius: var(--r-md);
+    padding: 2rem 1.25rem;
+    text-align: center; cursor: pointer;
     background: #fafcfa;
+    transition: border-color 150ms ease, background 150ms ease;
   }
-  #drop-zone:hover, #drop-zone.dragover {
-    border-color: var(--green-500);
-    background: var(--green-tint);
-  }
+  #drop-zone:hover, #drop-zone.dragover { border-color: var(--green-500); background: var(--green-tint); }
   #drop-zone .drop-icon {
-    font-size: 2.4rem; margin-bottom: 0.75rem; display: block;
+    width: 48px; height: 48px; margin: 0 auto 0.75rem;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; background: var(--green-tint); color: var(--green-700); font-size: 1.35rem;
   }
-  #drop-zone .drop-label {
-    font-size: 0.88rem; color: var(--muted); line-height: 1.6;
-  }
-  #drop-zone .drop-cta {
-    color: var(--green-600); font-weight: 700;
-  }
-  #drop-zone .drop-formats {
-    font-family: 'DM Mono', monospace;
-    font-size: 0.62rem; color: var(--faint);
-    margin-top: 0.6rem;
-  }
+  #drop-zone .drop-label { font-size: 1rem; color: var(--ink); }
+  #drop-zone .drop-cta { color: var(--green-700); font-weight: 600; }
+  #drop-zone .drop-formats { font-size: 0.8125rem; color: var(--muted); margin-top: 0.35rem; }
   #file-input { display: none; }
 
-  /* Guidelines chips */
-  .guides {
-    margin-top: 1rem; padding: 0.9rem 1rem;
-    background: var(--green-tint); border-radius: 12px;
+  .guides { margin-top: 1rem; }
+  .guides ul { list-style: none; display: grid; gap: 0.35rem; }
+  @media (min-width: 520px) { .guides ul { grid-template-columns: 1fr 1fr; } }
+  .guides li { font-size: 0.875rem; color: var(--ink-2); display: flex; gap: 0.5rem; align-items: center; }
+  .guides li .ok, .guides li .no {
+    width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem;
   }
-  .guides-title {
-    font-size: 0.72rem; font-weight: 700; color: var(--green-700);
-    margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem;
-  }
-  .guides ul { list-style: none; display: grid; gap: 0.3rem; }
-  .guides li { font-size: 0.76rem; color: var(--ink-2); display: flex; gap: 0.45rem; }
-  .guides li .ok { color: var(--green-500); }
-  .guides li .no { color: var(--red); }
+  .guides li .ok { background: var(--green-tint); color: var(--green-700); }
+  .guides li .no { background: var(--red-tint); color: var(--red-text); }
 
-  /* Image preview */
   #preview-container { display: none; }
   #preview-img {
-    width: 100%; border-radius: 12px;
-    border: 1px solid var(--border);
-    max-height: 300px; object-fit: cover;
+    width: 100%; display: block; border-radius: var(--r-md);
+    border: 1px solid var(--border); max-height: 280px; object-fit: cover;
   }
-  .preview-meta {
-    display: flex; justify-content: space-between; align-items: center;
-    margin-top: 0.7rem;
-    font-family: 'DM Mono', monospace; font-size: 0.68rem; color: var(--muted);
-  }
-  .preview-remove {
-    color: var(--red); cursor: pointer; font-size: 0.68rem;
-    background: none; border: none;
-    font-family: 'DM Mono', monospace; font-weight: 500;
-  }
-  .preview-remove:hover { text-decoration: underline; }
-
-  /* ── Buttons ── */
-  .btn-primary {
-    width: 100%; padding: 0.95rem;
-    background: linear-gradient(135deg, var(--green-600), var(--green-700));
-    border: none; border-radius: 12px;
-    color: #fff; font-size: 0.98rem; font-weight: 700;
-    cursor: pointer; transition: all 0.18s;
-    font-family: 'DM Sans', sans-serif;
-    display: flex; align-items: center; justify-content: center; gap: 0.5rem;
-    box-shadow: 0 4px 14px rgba(31,122,61,0.28);
-  }
-  .btn-primary:hover:not(:disabled) {
-    filter: brightness(1.06); transform: translateY(-1px);
-    box-shadow: 0 6px 20px rgba(31,122,61,0.34);
-  }
-  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; transform: none; }
-  #analyze-btn { margin-top: 1rem; }
-
-  /* ── Disease chips ── */
-  .disease-grid {
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem;
-  }
-  @media (min-width: 480px) {
-    .disease-grid { grid-template-columns: repeat(3, 1fr); }
-  }
-  .disease-chip {
-    background: #fafcfa;
-    border: 1px solid var(--border);
-    border-radius: 12px; padding: 0.7rem 0.75rem;
-  }
-  .disease-chip.healthy {
-    background: var(--green-tint);
-    border-color: var(--green-tint-2);
-  }
-  .disease-chip .chip-name {
-    font-size: 0.78rem; font-weight: 700; color: var(--ink); margin-bottom: 0.15rem;
-  }
-  .disease-chip .chip-label {
-    font-family: 'DM Mono', monospace; font-size: 0.56rem;
-    color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em;
-    font-style: italic;
+  .preview-meta { display: flex; align-items: center; gap: 0.25rem; margin-top: 0.35rem; }
+  .preview-meta #preview-filename {
+    flex: 1; min-width: 0; font-family: var(--mono); font-size: 0.8125rem; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 
-  /* ── Spinner ── */
-  .spinner-wrap {
-    display: none; text-align: center; padding: 1.25rem 0 0;
-    flex-direction: column; align-items: center; gap: 0.9rem;
+  /* Model: a compact secondary control between the photo and the main button */
+  #model-panel { margin-top: 1rem; }
+  .field-label { display: block; font-size: 0.875rem; font-weight: 500; color: var(--ink); margin-bottom: 0.4rem; }
+  .select-wrap { position: relative; }
+  .select-wrap::after {
+    content: ''; position: absolute; right: 1rem; top: 50%; width: 8px; height: 8px; margin-top: -6px;
+    border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg);
+    pointer-events: none;
   }
+  select {
+    width: 100%; min-height: var(--btn-h); padding: 0 2.5rem 0 0.9rem;
+    appearance: none; -webkit-appearance: none;
+    background: var(--card); color: var(--ink);
+    border: 1px solid var(--border-strong); border-radius: var(--r-sm);
+    font-family: var(--sans); font-size: 1rem; cursor: pointer;
+  }
+  select:hover { border-color: var(--green-500); }
+  .model-meta { font-family: var(--mono); font-size: 0.8125rem; color: var(--muted); margin-top: 0.45rem; }
+  .hint { margin-top: 0.4rem; font-size: 0.875rem; color: var(--muted); line-height: 1.5; }
+  .hint.warn { color: var(--amber-text); }
+
+  /* Scrolling a control into view clears the sticky bottom nav (and the top edge) */
+  #analyze-btn { margin-top: 1.25rem; scroll-margin-bottom: 96px; }
+  #model-panel, #upload-panel, #results-section { scroll-margin-top: 16px; scroll-margin-bottom: 96px; }
+
+  .spinner-wrap { display: none; padding-top: 1rem; align-items: center; justify-content: center; gap: 0.6rem; }
   .spinner-wrap.active { display: flex; }
   .spinner {
-    width: 40px; height: 40px;
-    border: 3px solid var(--green-tint-2);
-    border-top-color: var(--green-500);
-    border-radius: 50%;
+    width: 18px; height: 18px; border-radius: 50%;
+    border: 2px solid var(--green-tint-2); border-top-color: var(--green-600);
     animation: spin 0.8s linear infinite;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .spinner-text {
-    font-family: 'DM Mono', monospace; font-size: 0.7rem;
-    color: var(--muted); letter-spacing: 0.06em;
-  }
+  .spinner-text { font-size: 0.875rem; color: var(--muted); }
 
-  /* ── Results section ── */
+  /* ── Detectable conditions ── */
+  .disease-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+  @media (min-width: 520px) { .disease-grid { grid-template-columns: repeat(3, 1fr); } }
+  .disease-chip { background: #fafcfa; border: 1px solid var(--border); border-radius: var(--r-md); padding: 0.65rem 0.75rem; }
+  .disease-chip.healthy { background: var(--green-tint); border-color: var(--green-tint-2); }
+  .disease-chip .chip-name { font-size: 0.875rem; font-weight: 500; color: var(--ink); }
+  .disease-chip .chip-label { font-size: 0.8125rem; color: var(--muted); font-style: italic; }
+
+  /* ── Results ── */
   #results-section { display: none; }
   #results-section.visible { display: block; }
+  #alert-banner { display: none; }
 
-  .section-divider {
-    display: flex; align-items: center; gap: 0.75rem;
-    margin: 1.75rem 0.25rem 0.9rem;
+  .section-title {
+    font-size: 1.05rem; font-weight: 600; color: var(--ink); letter-spacing: -0.01em;
+    margin: 1.75rem 0 0.75rem;
   }
-  .section-divider::after {
-    content: ''; flex: 1; height: 1px; background: var(--border);
-  }
-  .section-divider-label {
-    font-family: 'DM Mono', monospace; font-size: 0.6rem;
-    color: var(--green-600); letter-spacing: 0.12em;
-    text-transform: uppercase; white-space: nowrap; font-weight: 500;
-  }
+  .section-title:first-child { margin-top: 0.5rem; }
 
-  /* ── Alert banner ── */
-  .alert-banner {
-    border-radius: 12px; padding: 0.85rem 1rem;
-    display: flex; align-items: flex-start; gap: 0.65rem;
-    margin-bottom: 1rem; font-size: 0.85rem; line-height: 1.5;
-  }
-  .alert-banner.healthy {
-    background: var(--green-tint); border: 1px solid var(--green-tint-2); color: var(--green-700);
-  }
-  .alert-banner.diseased {
-    background: var(--red-tint); border: 1px solid #f6cfce; color: #b23336;
-  }
-  .alert-icon { font-size: 1.1rem; flex-shrink: 0; }
-
-  /* ── Diagnosis card ── */
   #diagnosis-card {
-    border-radius: 16px; overflow: hidden; margin-bottom: 1rem;
-    border: 1px solid var(--border); background: var(--card);
-    box-shadow: var(--shadow-sm);
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg);
+    box-shadow: var(--shadow-sm); overflow: hidden;
   }
-  .diagnosis-header {
-    padding: 1.25rem;
-    display: flex; align-items: flex-start; gap: 1rem;
-    border-bottom: 1px solid var(--border);
-  }
+  .diagnosis-header { display: flex; align-items: flex-start; gap: 1rem; padding: 1.25rem; border-bottom: 1px solid var(--border); }
   .severity-badge {
-    padding: 0.28rem 0.7rem; border-radius: 999px; font-size: 0.6rem;
-    font-family: 'DM Mono', monospace; font-weight: 600;
-    text-transform: uppercase; letter-spacing: 0.08em;
-    display: inline-block; margin-bottom: 0.5rem;
+    display: inline-block; border-radius: 999px; padding: 0.2rem 0.65rem;
+    font-size: 0.8125rem; font-weight: 500; margin-bottom: 0.5rem;
   }
-  .diagnosis-name {
-    font-size: 1.5rem; font-weight: 800; color: var(--red); line-height: 1.1;
-    letter-spacing: -0.01em;
-  }
-  .diagnosis-pathogen {
-    font-family: 'DM Mono', monospace; font-size: 0.66rem; color: var(--muted);
-    font-style: italic; margin-top: 0.3rem;
-  }
+  .diagnosis-name { font-size: 1.5rem; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; color: var(--ink); }
+  .diagnosis-pathogen { font-size: 0.875rem; color: var(--muted); font-style: italic; margin-top: 0.2rem; }
   .confidence-strip { margin-left: auto; text-align: right; flex-shrink: 0; }
-  .confidence-num {
-    font-size: 2rem; font-weight: 800; color: var(--green-600); line-height: 1;
-  }
-  .confidence-label {
-    font-family: 'DM Mono', monospace; font-size: 0.55rem; color: var(--muted);
-    text-transform: uppercase; letter-spacing: 0.08em; margin-top: 0.2rem;
-  }
+  .confidence-num { font-family: var(--mono); font-size: 1.6rem; font-weight: 500; color: var(--green-700); line-height: 1.1; }
+  .confidence-label { font-size: 0.8125rem; color: var(--muted); margin-top: 0.15rem; }
 
   .diagnosis-body { padding: 1.25rem; display: grid; gap: 1.25rem; }
+  .symptoms-box { font-size: 1rem; color: var(--ink-2); line-height: 1.6; }
+  .meter-label { display: flex; justify-content: space-between; font-size: 0.8125rem; font-weight: 500; color: var(--muted); margin-bottom: 0.45rem; }
+  .meter-label span:last-child { font-family: var(--mono); color: var(--ink); }
+  .meter-track, .top3-track, .ood-score-track { height: 8px; background: #eef1ef; border-radius: 999px; overflow: hidden; }
+  .meter-fill { height: 100%; border-radius: 999px; background: var(--amber); transition: width 0.8s ease; }
 
-  .affected-meter {
-    background: #fafcfa; border-radius: 12px; padding: 1rem;
-    border: 1px solid var(--border);
-  }
-  .meter-label {
-    font-family: 'DM Mono', monospace; font-size: 0.6rem;
-    color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em;
-    margin-bottom: 0.6rem; display: flex; justify-content: space-between;
-  }
-  .meter-track {
-    height: 8px; background: #eef1ef; border-radius: 999px; overflow: hidden;
-  }
-  .meter-fill {
-    height: 100%; border-radius: 999px;
-    background: linear-gradient(90deg, var(--green-500), var(--amber));
-    transition: width 1s ease;
-  }
+  .top3-list { display: grid; gap: 0.1rem; }
+  .top3-row { display: flex; align-items: center; gap: 0.75rem; font-size: 0.875rem; padding: 0.3rem 0; }
+  .top3-name { width: 150px; flex-shrink: 0; color: var(--ink-2); }
+  .top3-track { flex: 1; }
+  .top3-fill { height: 100%; border-radius: 999px; background: var(--green-500); transition: width 0.8s ease; }
+  .top3-row:not(:first-child) .top3-fill { background: var(--green-300); }
+  .top3-pct { font-family: var(--mono); font-size: 0.8125rem; color: var(--ink); width: 54px; text-align: right; flex-shrink: 0; }
 
-  .symptoms-box {
-    background: #fafcfa; border-left: 3px solid var(--green-500);
-    padding: 0.85rem 1rem; border-radius: 0 10px 10px 0;
-    font-size: 0.85rem; color: var(--ink-2); line-height: 1.6;
-  }
-
-  /* ── Top-3 bars ── */
-  .top3-list { display: grid; gap: 0.15rem; }
-  .top3-row { display: flex; align-items: center; gap: 0.7rem; font-size: 0.78rem; padding: 0.35rem 0; }
-  .top3-name { width: 120px; flex-shrink: 0; color: var(--ink-2); }
-  .top3-track { flex: 1; height: 8px; background: #eef1ef; border-radius: 999px; overflow: hidden; }
-  .top3-fill {
-    height: 100%; border-radius: 999px;
-    background: linear-gradient(90deg, var(--green-500), var(--green-300));
-    transition: width 0.8s ease;
-  }
-  .top3-pct {
-    font-family: 'DM Mono', monospace; font-size: 0.7rem;
-    color: var(--green-600); width: 46px; text-align: right; flex-shrink: 0; font-weight: 500;
-  }
-
-  /* ── Grad-CAM ── */
-  .explain-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-  .explain-img-wrap { border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
-  .explain-img-wrap img { width: 100%; display: block; }
-  .explain-img-label {
-    font-family: 'DM Mono', monospace; font-size: 0.6rem;
-    color: var(--green-600); text-transform: uppercase; letter-spacing: 0.08em;
-    margin-bottom: 0.4rem;
-  }
-  .explain-note { font-size: 0.8rem; color: var(--muted); line-height: 1.6; margin-top: 0.9rem; }
-
-  /* ── Transparency ── */
-  .transparency-grid { display: grid; grid-template-columns: 1fr; gap: 0.7rem; }
-  @media (min-width: 480px) { .transparency-grid { grid-template-columns: repeat(3, 1fr); } }
-  .transparency-item {
-    background: #fafcfa; border: 1px solid var(--border);
-    border-radius: 12px; padding: 1rem;
-  }
-  .transparency-item .t-label {
-    font-family: 'DM Mono', monospace; font-size: 0.55rem;
-    color: var(--green-600); text-transform: uppercase; letter-spacing: 0.08em;
-    margin-bottom: 0.45rem;
-  }
-  .transparency-item .t-value { font-size: 1.35rem; font-weight: 800; color: var(--ink); line-height: 1.1; }
-  .transparency-item .t-desc { font-size: 0.72rem; color: var(--muted); margin-top: 0.35rem; line-height: 1.5; }
-
-  /* ── Treatment / Prevention ── */
+  /* Treatment / prevention */
   .action-grid { display: grid; gap: 1rem; }
-  @media (min-width: 480px) { .action-grid { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 520px) { .action-grid { grid-template-columns: 1fr 1fr; } }
   .action-panel {
-    background: var(--card); border: 1px solid var(--border);
-    border-radius: 16px; padding: 1.25rem; box-shadow: var(--shadow-sm);
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg);
+    padding: 1.25rem; box-shadow: var(--shadow-sm);
   }
   .action-panel h3 {
-    font-size: 1rem; font-weight: 700; margin-bottom: 0.9rem;
-    display: flex; align-items: center; gap: 0.45rem; color: var(--ink);
+    font-size: 1rem; font-weight: 600; color: var(--ink); margin-bottom: 0.5rem;
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+  .action-panel h3 i {
+    width: 28px; height: 28px; border-radius: var(--r-sm); font-size: 0.95rem;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--green-tint); color: var(--green-700);
   }
   .action-list { list-style: none; }
   .action-list li {
+    display: flex; gap: 0.65rem; align-items: flex-start;
     padding: 0.6rem 0; border-bottom: 1px solid var(--border);
-    font-size: 0.83rem; color: var(--ink-2); line-height: 1.5;
-    display: flex; gap: 0.6rem; align-items: flex-start;
+    font-size: 0.9375rem; color: var(--ink-2); line-height: 1.5;
   }
   .action-list li:last-child { border-bottom: none; }
   .action-list li::before {
-    content: '✓'; color: var(--green-500); font-weight: 700;
-    flex-shrink: 0; margin-top: 0.05em;
+    content: ''; width: 6px; height: 6px; flex-shrink: 0; margin-top: 0.55em;
+    border-radius: 50%; background: var(--green-500);
   }
-  .action-panel.treatment .action-list li::before { content: '🧪'; font-size: 0.8rem; }
-  .action-panel.prevention .action-list li::before { content: '🛡️'; font-size: 0.8rem; }
 
-  /* ── Charts ── */
-  .charts-grid { display: grid; gap: 1rem; }
-  .chart-panel {
-    background: var(--card); border: 1px solid var(--border);
-    border-radius: 16px; padding: 1.25rem; box-shadow: var(--shadow-sm);
-  }
-  .chart-panel h3 {
-    font-family: 'DM Mono', monospace; font-size: 0.62rem;
-    color: var(--green-600); text-transform: uppercase; letter-spacing: 0.1em;
-    margin-bottom: 1rem;
-  }
-  .chart-wrap { position: relative; height: 220px; }
+  /* Grad-CAM */
+  .explain-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .explain-img-label { font-size: 0.8125rem; font-weight: 500; color: var(--muted); margin-bottom: 0.4rem; }
+  .explain-img-wrap { border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--border); }
+  .explain-img-wrap img { width: 100%; display: block; }
+  .explain-note { font-size: 0.875rem; color: var(--muted); margin-top: 0.85rem; }
 
-  /* ── Food security stats ── */
-  .food-sec-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.7rem; }
+  /* Reliability */
+  .transparency-grid { display: grid; grid-template-columns: 1fr; gap: 0.6rem; }
+  @media (min-width: 520px) { .transparency-grid { grid-template-columns: repeat(3, 1fr); } }
+  .transparency-item { background: #fafcfa; border: 1px solid var(--border); border-radius: var(--r-md); padding: 0.9rem 1rem; }
+  .t-label { font-size: 0.8125rem; font-weight: 500; color: var(--muted); margin-bottom: 0.3rem; }
+  .transparency-item .t-value { font-family: var(--mono); font-size: 1.15rem; font-weight: 500; color: var(--ink); line-height: 1.3; }
+  #t-source { font-family: var(--sans); font-size: 1rem; }
+  .transparency-item .t-desc { font-size: 0.8125rem; color: var(--muted); margin-top: 0.3rem; line-height: 1.45; }
+
+  /* Stat tiles */
+  .food-sec-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
   .stat-card {
-    background: var(--card); border: 1px solid var(--border);
-    border-radius: 14px; padding: 1.1rem; text-align: center; box-shadow: var(--shadow-sm);
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg);
+    padding: 1rem 1.1rem; box-shadow: var(--shadow-sm);
   }
   .stat-card .big-num {
-    font-size: 1.7rem; font-weight: 800; color: var(--green-600);
-    line-height: 1; margin-bottom: 0.35rem;
+    font-family: var(--mono); font-size: 1.6rem; font-weight: 500; color: var(--green-700);
+    line-height: 1.1; margin-bottom: 0.25rem;
   }
-  .stat-card .stat-desc { font-size: 0.72rem; color: var(--muted); line-height: 1.4; }
+  .stat-card .big-num span { font-size: 0.9rem !important; margin-left: 0.15rem; color: var(--muted); }
+  .stat-card .stat-desc { font-size: 0.875rem; color: var(--muted); line-height: 1.4; }
 
-  /* ── OOD modal ── */
+  /* Charts */
+  .charts-grid { display: grid; gap: 1rem; }
+  .chart-panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg);
+    padding: 1.25rem; box-shadow: var(--shadow-sm);
+  }
+  .chart-panel h3 { font-size: 1rem; font-weight: 600; color: var(--ink); margin-bottom: 0.85rem; }
+  .chart-wrap { position: relative; height: 220px; }
+
+  .result-actions { margin-top: 1.75rem; }
+
+  /* ── OOD dialog ── */
   .ood-overlay {
-    display: none; position: fixed; inset: 0;
-    background: rgba(15,40,25,0.55); z-index: 1000;
-    align-items: center; justify-content: center; padding: 1.5rem;
-    backdrop-filter: blur(3px);
+    display: none; position: fixed; inset: 0; z-index: 1000;
+    background: rgba(15,40,25,0.5); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+    align-items: center; justify-content: center; padding: 1.25rem;
   }
   .ood-overlay.active { display: flex; }
   .ood-card {
-    background: var(--card); border: 1px solid #f6cfce;
-    border-radius: 20px; padding: 1.75rem; max-width: 400px; width: 100%;
-    text-align: center; box-shadow: var(--shadow-md);
+    width: 100%; max-width: 420px; padding: 1.5rem;
+    background: var(--card); border-radius: var(--r-lg); box-shadow: var(--shadow-md);
   }
   .ood-icon {
-    font-size: 2.75rem; margin-bottom: 0.5rem; display: block;
+    width: 44px; height: 44px; border-radius: 50%; margin-bottom: 0.9rem;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--red-tint); color: var(--red-text); font-size: 1.3rem;
   }
-  .ood-title { font-size: 1.25rem; font-weight: 800; color: var(--red); margin-bottom: 0.5rem; }
-  .ood-msg { font-size: 0.85rem; color: var(--muted); line-height: 1.55; margin-bottom: 1.1rem; }
+  .ood-title { font-size: 1.3rem; font-weight: 500; letter-spacing: -0.02em; color: var(--ink); margin-bottom: 0.35rem; }
+  .ood-msg { font-size: 0.9375rem; color: var(--muted); margin-bottom: 1rem; }
   .ood-score-bar {
-    background: #fafcfa; border: 1px solid var(--border); border-radius: 10px;
-    padding: 0.7rem 0.85rem; margin-bottom: 1.1rem;
-    font-family: 'DM Mono', monospace; font-size: 0.7rem; color: var(--muted);
-    display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+    display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem;
+    font-size: 0.8125rem; color: var(--muted);
   }
-  .ood-score-track { flex: 1; height: 6px; background: #eef1ef; border-radius: 999px; overflow: hidden; }
+  .ood-score-track { flex: 1; }
   .ood-score-fill { height: 100%; border-radius: 999px; background: var(--red); transition: width 0.6s ease; }
-  .ood-dismiss {
-    width: 100%; padding: 0.85rem;
-    background: linear-gradient(135deg, var(--green-600), var(--green-700));
-    border: none; border-radius: 12px; color: #fff;
-    font-family: 'DM Sans', sans-serif; font-size: 0.92rem; font-weight: 700;
-    cursor: pointer; transition: all 0.18s;
-  }
-  .ood-dismiss:hover { filter: brightness(1.06); transform: translateY(-1px); }
-  .ood-tips { margin-top: 1.1rem; text-align: left; }
-  .ood-tips p {
-    font-family: 'DM Mono', monospace; font-size: 0.58rem; color: var(--green-600);
-    text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.45rem;
-  }
+  #ood-score-text { font-family: var(--mono); color: var(--ink); }
+  .ood-tips { padding: 0.85rem 1rem; background: #fafcfa; border: 1px solid var(--border); border-radius: var(--r-md); }
+  .ood-tips p { font-size: 0.8125rem; font-weight: 500; color: var(--ink); margin-bottom: 0.3rem; }
   .ood-tips ul { list-style: none; }
-  .ood-tips li { font-size: 0.78rem; color: var(--ink-2); padding: 0.25rem 0; display: flex; gap: 0.5rem; }
-  .ood-tips li::before { content: '→'; color: var(--green-500); font-size: 0.7rem; margin-top: 0.1em; }
+  .ood-tips li { font-size: 0.875rem; color: var(--ink-2); padding: 0.15rem 0; display: flex; gap: 0.5rem; }
+  .ood-tips li::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--green-500); margin-top: 0.55em; flex-shrink: 0; }
 
-  /* ── Bottom nav (decorative, matches mockups) ── */
+  /* ── Bottom nav: Scan is the raised centre tab ── */
   .bottom-nav {
-    position: sticky; bottom: 0;
+    position: sticky; bottom: 0; z-index: 50;
+    display: grid; grid-template-columns: repeat(5, 1fr); align-items: end;
+    padding: 0.35rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom));
     background: #fff; border-top: 1px solid var(--border);
-    display: flex; justify-content: space-around; align-items: center;
-    padding: 0.6rem 0.5rem calc(0.6rem + env(safe-area-inset-bottom));
     margin-top: 1.5rem;
   }
   .nav-item {
-    display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
-    font-size: 0.6rem; color: var(--faint); font-weight: 600;
-    background: none; border: none; cursor: pointer;
+    position: relative; min-height: 52px;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.15rem;
+    background: none; border: none; border-radius: var(--r-sm); cursor: pointer;
+    font-family: var(--sans); font-size: 0.8125rem; font-weight: 500; color: var(--muted);
   }
-  .nav-item .nav-ico { font-size: 1.1rem; }
-  .nav-item.active { color: var(--green-600); }
+  .nav-item .nav-ico { font-size: 1.3rem; }
+  .nav-item:hover { color: var(--ink); }
+  .nav-item.active { color: var(--green-700); }
+  .nav-item.nav-main .nav-ico {
+    width: 50px; height: 50px; margin-top: -1.35rem; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--green-600); color: #fff; font-size: 1.4rem;
+    box-shadow: 0 4px 14px rgba(31,122,61,0.3), 0 0 0 4px #fff;
+    transition: background 150ms ease, transform 150ms ease;
+  }
+  .nav-item.nav-main:hover .nav-ico { background: var(--green-700); transform: translateY(-1px); }
+  .nav-item.nav-main.active { color: var(--green-700); }
+  .nav-badge {
+    position: absolute; top: 2px; left: calc(50% + 4px);
+    min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px;
+    background: var(--red); color: #fff; border: 2px solid #fff;
+    font-size: 0.6875rem; font-weight: 600; line-height: 14px; text-align: center; display: none;
+  }
+  .nav-badge.active { display: block; }
 
-  /* ── View router ── */
+  /* ── Views ── */
   .view { display: none; }
-  .view.active { display: block; animation: fadeIn 0.35s ease forwards; }
+  .view.active { display: block; animation: viewIn 220ms ease both; }
+  @keyframes viewIn { from { opacity: 0; } to { opacity: 1; } }
 
-  /* ── Compact list rows (home, alerts) ── */
-  .mini-list { display: flex; flex-direction: column; gap: 0.5rem; }
-  .mini-row {
-    display: flex; align-items: center; gap: 0.7rem;
-    padding: 0.7rem 0.8rem; border: 1px solid var(--border);
-    border-radius: 12px; background: var(--page);
-  }
+  /* ── Lists (home, alerts) ── */
+  .mini-list { display: flex; flex-direction: column; }
+  .mini-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 0; border-bottom: 1px solid var(--border); }
+  .mini-row:last-child { border-bottom: none; padding-bottom: 0.1rem; }
+  .mini-row:first-child { padding-top: 0.1rem; }
+  .mini-row::before { content: ''; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--green-300); }
+  .mini-row.sev-high::before { background: var(--red); }
+  .mini-row.sev-medium::before { background: var(--amber); }
   .mini-row .mr-main { flex: 1; min-width: 0; }
-  .mini-row .mr-name {
-    font-size: 0.82rem; font-weight: 700; color: var(--ink);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .mini-row .mr-sub {
-    font-family: 'DM Mono', monospace; font-size: 0.62rem;
-    color: var(--muted); margin-top: 0.15rem;
-  }
-  .mini-row .mr-val { font-size: 0.8rem; font-weight: 800; color: var(--green-600); }
-  .mini-row.sev-high { border-left: 3px solid var(--red); }
-  .mini-row.sev-medium { border-left: 3px solid var(--amber); }
+  .mini-row .mr-name { font-size: 0.9375rem; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-row .mr-sub { font-size: 0.8125rem; color: var(--muted); display: flex; align-items: center; gap: 0.25rem; }
+  .mini-row .mr-val { font-family: var(--mono); font-size: 0.875rem; color: var(--ink); }
 
   /* ── Key/value rows (profile) ── */
   .kv-list { display: flex; flex-direction: column; }
-  .kv-row {
-    display: flex; justify-content: space-between; gap: 1rem;
-    padding: 0.55rem 0; border-bottom: 1px dashed var(--border); font-size: 0.78rem;
-  }
+  .kv-row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); font-size: 0.9375rem; }
   .kv-row:last-child { border-bottom: none; }
   .kv-row .kv-k { color: var(--muted); flex-shrink: 0; }
-  .kv-row .kv-v {
-    font-family: 'DM Mono', monospace; font-weight: 500;
-    color: var(--ink); text-align: right; word-break: break-word;
-  }
+  .kv-row .kv-v { font-family: var(--mono); font-size: 0.8125rem; color: var(--ink); text-align: right; word-break: break-word; padding-top: 0.1rem; }
 
   .empty-state {
-    padding: 1.5rem 1rem; text-align: center; font-size: 0.76rem;
-    color: var(--muted); line-height: 1.6;
-    border: 1px dashed var(--border-strong); border-radius: 12px; background: var(--page);
+    padding: 1.25rem 1rem; text-align: center; font-size: 0.9375rem; color: var(--muted);
+    border: 1px dashed var(--border-strong); border-radius: var(--r-md); background: #fafcfa;
   }
+  .empty-state .btn-text { margin-top: 0.35rem; }
 
   /* ── Location opt-in ── */
   .toggle-row { display: flex; align-items: flex-start; gap: 1rem; cursor: pointer; }
   .toggle-row .tr-text { flex: 1; }
-  .toggle-row strong { display: block; font-size: 0.82rem; color: var(--ink); }
-  .toggle-row em {
-    display: block; font-style: normal; font-size: 0.7rem;
-    color: var(--muted); margin-top: 0.25rem; line-height: 1.5;
-  }
+  .toggle-row strong { display: block; font-size: 1rem; font-weight: 500; color: var(--ink); }
+  .toggle-row em { display: block; font-style: normal; font-size: 0.875rem; color: var(--muted); margin-top: 0.2rem; line-height: 1.5; }
   .toggle-row input {
-    width: 1.4rem; height: 1.4rem; flex-shrink: 0; margin-top: 0.1rem;
-    accent-color: var(--green-600); cursor: pointer;
+    appearance: none; -webkit-appearance: none; flex-shrink: 0; cursor: pointer; position: relative;
+    width: 44px; height: 26px; border-radius: 13px; margin-top: 0.1rem;
+    background: var(--border-strong); transition: background 150ms ease;
   }
-  .hint {
-    margin-top: 0.8rem; font-family: 'DM Mono', monospace;
-    font-size: 0.62rem; color: var(--muted); line-height: 1.5;
+  .toggle-row input::after {
+    content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.15); transition: transform 150ms ease;
   }
+  .toggle-row input:checked { background: var(--green-600); }
+  .toggle-row input:checked::after { transform: translateX(18px); }
 
-  #map-canvas {
-    height: 300px; border-radius: 12px; overflow: hidden;
-    border: 1px solid var(--border); display: none;
-  }
+  #map-canvas { height: 320px; border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--border); display: none; }
   #map-canvas.active { display: block; }
-  .privacy-list li { font-size: 0.76rem; }
+  /* A muted, near-grey base map so disease markers are the only colour on it.
+     Filtering only the tile layer keeps markers and popups at full colour. */
+  #map-canvas .leaflet-tile-pane { filter: grayscale(1) contrast(0.92) brightness(1.04); }
+  #map-canvas .leaflet-container { background: #eef1ef; }
 
-  /* ── Nav badge ── */
-  .nav-item { position: relative; }
-  .nav-badge {
-    position: absolute; top: -3px; right: -7px;
-    min-width: 15px; height: 15px; border-radius: 8px;
-    background: var(--red); color: #fff; padding: 0 3px;
-    font-size: 0.55rem; font-weight: 700; line-height: 15px;
-    text-align: center; display: none;
-  }
-  .nav-badge.active { display: block; }
-
-  /* ── Model selector ── */
-  .model-list { display: flex; flex-direction: column; gap: 0.5rem; }
-  .model-opt {
-    display: flex; align-items: flex-start; gap: 0.7rem;
-    padding: 0.75rem 0.85rem; border: 1px solid var(--border);
-    border-radius: 12px; background: var(--page); cursor: pointer;
-    transition: border-color 0.15s, background 0.15s;
-  }
-  .model-opt:hover { border-color: var(--green-300); }
-  .model-opt.selected { border-color: var(--green-500); background: var(--green-tint); }
-  .model-opt input { margin-top: 0.2rem; accent-color: var(--green-600); cursor: pointer; }
-  .mo-body { flex: 1; min-width: 0; }
-  .mo-name { display: block; font-size: 0.82rem; font-weight: 700; color: var(--ink); }
-  .mo-badge {
-    display: inline-block; font-style: normal; font-family: 'DM Mono', monospace;
-    font-size: 0.52rem; letter-spacing: 0.08em; text-transform: uppercase;
-    color: var(--green-700); background: var(--green-tint-2);
-    border-radius: 5px; padding: 0.1rem 0.3rem; margin-left: 0.35rem;
-    vertical-align: middle;
-  }
-  .mo-desc { display: block; font-size: 0.7rem; color: var(--muted); margin-top: 0.2rem; line-height: 1.5; }
-  .mo-meta {
-    display: block; font-family: 'DM Mono', monospace; font-size: 0.6rem;
-    color: var(--faint); margin-top: 0.35rem;
+  .form-error {
+    margin-top: 0.75rem; padding: 0.7rem 0.9rem; border-radius: var(--r-md);
+    background: var(--red-tint); color: var(--red-text); font-size: 0.9375rem;
   }
 
   /* ── Comparison table ── */
   .cmp-scroll { overflow-x: auto; }
-  table.cmp { border-collapse: collapse; width: 100%; font-size: 0.72rem; min-width: 420px; }
-  table.cmp th, table.cmp td {
-    padding: 0.5rem 0.6rem; text-align: right; border-bottom: 1px solid var(--border);
-    white-space: nowrap;
-  }
-  table.cmp th {
-    font-family: 'DM Mono', monospace; font-size: 0.58rem; letter-spacing: 0.06em;
-    text-transform: uppercase; color: var(--muted); font-weight: 500;
-  }
+  table.cmp { border-collapse: collapse; width: 100%; font-size: 0.875rem; min-width: 440px; }
+  table.cmp th, table.cmp td { padding: 0.55rem 0.6rem; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  table.cmp th { font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
   table.cmp td:first-child, table.cmp th:first-child { text-align: left; }
-  table.cmp tr.best td { background: var(--green-tint); font-weight: 700; }
-  table.cmp td.num { font-family: 'DM Mono', monospace; }
-  .cmp-note {
-    margin-top: 0.8rem; font-size: 0.72rem; color: var(--muted); line-height: 1.6;
-  }
-  .cmp-warn {
-    margin-top: 0.7rem; padding: 0.6rem 0.75rem; border-radius: 10px;
-    background: var(--amber-tint); border: 1px solid rgba(224,149,42,0.3);
-    font-size: 0.72rem; color: var(--ink-2); line-height: 1.55;
-  }
+  table.cmp tr.best td { background: var(--green-tint); }
+  table.cmp td.num { font-family: var(--mono); font-size: 0.8125rem; }
+  .cmp-note { margin-top: 0.85rem; font-size: 0.875rem; color: var(--muted); }
+  .cmp-warn { margin-top: 0.75rem; padding: 0.75rem 0.9rem; border-radius: var(--r-md); background: var(--amber-tint); color: var(--amber-text); font-size: 0.875rem; line-height: 1.5; }
 
   /* ── Footer ── */
-  footer {
-    padding: 1.5rem 1.25rem 0.5rem;
-    text-align: center;
-  }
-  footer p {
-    font-family: 'DM Mono', monospace; font-size: 0.6rem;
-    color: var(--faint); letter-spacing: 0.03em; line-height: 1.6;
-  }
+  footer { padding: 1.5rem 1.25rem 0.5rem; text-align: center; }
+  footer p { font-size: 0.8125rem; color: var(--muted); line-height: 1.6; }
 
-  .fade-in { animation: fadeIn 0.5s ease forwards; }
-  @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(10px); }
-    to   { opacity: 1; transform: translateY(0); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+  @media (max-width: 420px) {
+    main { padding: 0 1rem 1rem; }
+    #preview-img { max-height: 220px; }
+    .top3-name { width: 118px; }
+    .diagnosis-name { font-size: 1.35rem; }
   }
 </style>
 </head>
 <body>
 <div class="app">
 
-<!-- OOD Rejection Modal -->
-<div class="ood-overlay" id="ood-overlay">
+<!-- Not-a-rice-leaf dialog -->
+<div class="ood-overlay" id="ood-overlay" role="dialog" aria-modal="true" aria-labelledby="ood-title">
   <div class="ood-card">
-    <span class="ood-icon">🚫</span>
-    <div class="ood-title">Not a Rice Leaf</div>
+    <span class="ood-icon"><i class="ph-bold ph-prohibit" aria-hidden="true"></i></span>
+    <h2 class="ood-title" id="ood-title">This doesn't look like a rice leaf</h2>
     <p class="ood-msg" id="ood-message">This doesn't look like a rice leaf.</p>
     <div class="ood-score-bar">
-      <span>Similarity</span>
+      <span>Rice similarity</span>
       <div class="ood-score-track">
         <div class="ood-score-fill" id="ood-score-fill" style="width:0%"></div>
       </div>
       <span id="ood-score-text">0/100</span>
     </div>
     <div class="ood-tips">
-      <p>Tips for best results</p>
+      <p>For a better result</p>
       <ul>
-        <li>Fill the frame with a single rice leaf</li>
-        <li>Ensure good, even lighting — avoid harsh shadows</li>
-        <li>Hold the camera steady and close to the leaf</li>
-        <li>Use a plain background if possible</li>
-        <li>This system is trained on rice only — other crops will be rejected</li>
+        <li>Fill the frame with one rice leaf.</li>
+        <li>Use even light without harsh shadows.</li>
+        <li>Hold the camera close and steady.</li>
+        <li>Other crops are rejected: the models know rice only.</li>
       </ul>
     </div>
-    <button class="ood-dismiss" onclick="dismissOOD()">Try a Different Image</button>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="chooseAnotherPhoto()">
+        <i class="ph-bold ph-image" aria-hidden="true"></i>Choose another photo
+      </button>
+      <button class="btn btn-secondary" onclick="dismissOOD()">Close</button>
+    </div>
   </div>
 </div>
 
 <header>
-  <div class="logo-mark">🌾</div>
+  <div class="logo-mark"><i class="ph-bold ph-plant" aria-hidden="true"></i></div>
   <div class="logo-text">
-    <h1>Phyto<span>Scan</span></h1>
-    <p>Rice Leaf Disease Detection</p>
+    <h1>PhytoScan</h1>
+    <p>Rice leaf disease detection</p>
   </div>
-  <span class="header-badge">VGG16<br/>Transfer Learning</span>
+  <span class="header-badge" id="header-model" title="Model used for new scans">10 conditions</span>
 </header>
 
 <main>
@@ -687,152 +555,101 @@
   <!-- ═══════════════ HOME ═══════════════ -->
   <section class="view" id="view-home">
     <div class="hero">
-      <div class="hero-label">Dashboard</div>
-      <h2 class="hero-title">Your scan history<br/><em>at a glance.</em></h2>
-      <p class="hero-sub">A summary of every scan recorded on this instance, read live from the local database.</p>
+      <div class="hero-label">Overview</div>
+      <h2 class="hero-title">Scan history</h2>
+      <p class="hero-sub">Every scan saved on this server, newest first.</p>
     </div>
+
+    <button class="btn btn-primary" onclick="showView('detect')" style="margin-bottom:1rem">
+      <i class="ph-bold ph-scan" aria-hidden="true"></i>Scan a leaf
+    </button>
 
     <div class="food-sec-grid" style="margin-bottom:1rem">
       <div class="stat-card">
         <div class="big-num" id="home-total-scans">—</div>
-        <div class="stat-desc">Scans recorded</div>
+        <div class="stat-desc">Scans saved</div>
       </div>
       <div class="stat-card">
         <div class="big-num" id="home-total-uploads">—</div>
-        <div class="stat-desc">Images processed</div>
+        <div class="stat-desc">Images checked</div>
       </div>
     </div>
 
     <div class="panel">
-      <div class="panel-title">Most Detected</div>
-      <div id="home-top-diseases" class="mini-list"></div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-title">Recent Scans</div>
+      <h3 class="panel-title">Recent scans</h3>
       <div id="home-recent" class="mini-list"></div>
     </div>
 
-    <button class="btn-primary" onclick="showView('detect')">
-      <span>🔬 Start a New Scan</span>
-    </button>
+    <div class="panel">
+      <h3 class="panel-title">Most detected</h3>
+      <div id="home-top-diseases" class="mini-list"></div>
+    </div>
   </section>
 
-  <!-- ═══════════════ DETECT ═══════════════ -->
+  <!-- ═══════════════ SCAN ═══════════════ -->
   <section class="view active" id="view-detect">
   <div class="hero">
-    <div class="hero-label">AI-Powered Rice Pathology</div>
-    <h2 class="hero-title">Detect rice leaf disease<br/><em>instantly &amp; accurately.</em></h2>
-    <p class="hero-sub">Upload a photo of a rice leaf for an AI diagnosis across 10 conditions — with a visual explanation, treatment guidance, and food-security context.</p>
+    <div class="hero-label">Scan</div>
+    <h2 class="hero-title">Check a rice leaf for disease</h2>
+    <p class="hero-sub">Upload a close-up of one leaf. You get the likely condition out of 10, where the model looked, and what to do next.</p>
   </div>
 
-  <!-- Upload Panel -->
-  <div class="panel">
-    <div class="panel-title">Detect Disease — Upload a Rice Leaf</div>
+  <!-- 1. Photo  2. Model  3. Analyze: the order a user works in -->
+  <div class="panel" id="upload-panel">
+    <h3 class="panel-title">Leaf photo</h3>
 
-    <div id="drop-zone" onclick="document.getElementById('file-input').click()">
-      <span class="drop-icon">📷</span>
-      <p class="drop-label">
-        <span class="drop-cta">Choose a file</span> or drag &amp; drop here<br/>
-        A clear, close-up photo of a single rice leaf
-      </p>
-      <p class="drop-formats">JPG · PNG · WEBP · max 16 MB</p>
+    <div id="drop-zone" role="button" tabindex="0" aria-label="Choose a leaf photo"
+         onclick="document.getElementById('file-input').click()"
+         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
+      <span class="drop-icon"><i class="ph-bold ph-camera" aria-hidden="true"></i></span>
+      <p class="drop-label"><span class="drop-cta">Choose a photo</span> or drag it here</p>
+      <p class="drop-formats">JPG, PNG or WEBP, up to 16 MB</p>
     </div>
     <input type="file" id="file-input" accept=".jpg,.jpeg,.png,.webp" />
 
-    <div class="guides">
-      <div class="guides-title">📋 Image Guidelines</div>
+    <div class="guides" id="guides">
       <ul>
-        <li><span class="ok">✓</span> Single leaf on a plain background</li>
-        <li><span class="ok">✓</span> Good lighting, avoid glare</li>
-        <li><span class="ok">✓</span> Focus on the affected area</li>
-        <li><span class="no">✕</span> Blurry or out-of-focus images</li>
+        <li><span class="ok"><i class="ph-bold ph-check" aria-hidden="true"></i></span>One leaf, plain background</li>
+        <li><span class="ok"><i class="ph-bold ph-check" aria-hidden="true"></i></span>Even light, no glare</li>
+        <li><span class="ok"><i class="ph-bold ph-check" aria-hidden="true"></i></span>Affected area in focus</li>
+        <li><span class="no"><i class="ph-bold ph-x" aria-hidden="true"></i></span>No blurry photos</li>
       </ul>
     </div>
 
     <div id="preview-container">
-      <img id="preview-img" src="" alt="Preview" />
+      <img id="preview-img" src="" alt="Selected leaf photo" />
       <div class="preview-meta">
         <span id="preview-filename">—</span>
-        <button class="preview-remove" onclick="clearImage()">✕ Remove</button>
+        <button class="btn-text" onclick="document.getElementById('file-input').click()">Change</button>
+        <button class="btn-text danger" onclick="clearImage()">Remove</button>
       </div>
     </div>
 
-    <div id="model-panel" style="display:none; margin-bottom:1rem">
-      <div class="panel-title">Model</div>
-      <div class="model-list" id="model-list"></div>
+    <div id="model-panel" style="display:none">
+      <label class="field-label" for="model-select">Model</label>
+      <div class="select-wrap"><select id="model-select"></select></div>
+      <p class="model-meta" id="model-meta"></p>
       <p class="hint" id="model-hint"></p>
     </div>
 
-    <button id="analyze-btn" class="btn-primary" disabled onclick="runAnalysis()">
-      <span id="btn-text">🔬 Analyze Leaf</span>
+    <button id="analyze-btn" class="btn btn-primary" disabled onclick="runAnalysis()">
+      <span id="btn-text">Analyze leaf</span>
     </button>
 
-    <div id="spinner-wrap" class="spinner-wrap">
+    <p class="form-error" id="analyze-error" role="alert" hidden></p>
+
+    <div id="spinner-wrap" class="spinner-wrap" role="status">
       <div class="spinner"></div>
-      <p class="spinner-text">Running OOD check · VGG16 · Grad-CAM…</p>
+      <p class="spinner-text">Analyzing the leaf…</p>
     </div>
   </div>
 
-  <!-- Disease coverage chips -->
-  <div class="panel">
-    <div class="panel-title">This Model Detects</div>
-    <div class="disease-grid">
-      <div class="disease-chip healthy">
-        <div class="chip-name">Healthy</div>
-        <div class="chip-label">No disease</div>
-      </div>
-      <div class="disease-chip">
-        <div class="chip-name">Bacterial Leaf Blight</div>
-        <div class="chip-label">Xanthomonas oryzae</div>
-      </div>
-      <div class="disease-chip">
-        <div class="chip-name">Brown Spot</div>
-        <div class="chip-label">Bipolaris oryzae</div>
-      </div>
-      <div class="disease-chip">
-        <div class="chip-name">Leaf Blast</div>
-        <div class="chip-label">Magnaporthe oryzae</div>
-      </div>
-      <div class="disease-chip">
-        <div class="chip-name">Leaf Scald</div>
-        <div class="chip-label">Microdochium oryzae</div>
-      </div>
-      <div class="disease-chip">
-        <div class="chip-name">Narrow Brown Spot</div>
-        <div class="chip-label">Cercospora janseana</div>
-      </div>
-      <div class="disease-chip">
-        <div class="chip-name">Neck Blast</div>
-        <div class="chip-label">Magnaporthe oryzae</div>
-      </div>
-      <div class="disease-chip">
-        <div class="chip-name">Rice Hispa</div>
-        <div class="chip-label">Dicladispa armigera</div>
-      </div>
-      <div class="disease-chip">
-        <div class="chip-name">Sheath Blight</div>
-        <div class="chip-label">Rhizoctonia solani</div>
-      </div>
-      <div class="disease-chip">
-        <div class="chip-name">Tungro</div>
-        <div class="chip-label">RTSV + RTBV</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ─────────────── RESULTS ─────────────── -->
+  <!-- ─────────────── RESULTS (most important first) ─────────────── -->
   <div id="results-section">
+    <div id="alert-banner"></div>
 
-    <div class="section-divider">
-      <span class="section-divider-label">Detection Results</span>
-    </div>
-
-    <!-- Diagnosis Banner -->
-    <div id="alert-banner" class="alert-banner"></div>
-
-    <!-- Diagnosis Card -->
-    <div id="diagnosis-card" class="fade-in">
+    <h3 class="section-title">Diagnosis</h3>
+    <div id="diagnosis-card">
       <div class="diagnosis-header" id="diag-header">
         <div>
           <span id="severity-badge" class="severity-badge"></span>
@@ -844,136 +661,127 @@
           <div class="confidence-label">Confidence</div>
         </div>
       </div>
-
       <div class="diagnosis-body">
         <div>
-          <div class="panel-title" style="margin-bottom:0.6rem">Observed Symptoms</div>
+          <div class="sub-label">Symptoms</div>
           <div class="symptoms-box" id="diag-symptoms"></div>
         </div>
-        <div class="affected-meter">
-          <div class="meter-label">
-            <span>Estimated Affected Area</span>
-            <span id="affected-pct">0%</span>
-          </div>
-          <div class="meter-track">
-            <div class="meter-fill" id="meter-fill" style="width:0%"></div>
-          </div>
+        <div>
+          <div class="meter-label"><span>Estimated affected area</span><span id="affected-pct">0%</span></div>
+          <div class="meter-track"><div class="meter-fill" id="meter-fill" style="width:0%"></div></div>
         </div>
         <div>
-          <div class="panel-title" style="margin-bottom:0.6rem">Top-3 Predictions</div>
+          <div class="sub-label">Top 3 predictions</div>
           <div class="top3-list" id="top3-list"></div>
         </div>
       </div>
     </div>
 
-    <!-- Explainability (Grad-CAM) -->
-    <div class="section-divider">
-      <span class="section-divider-label">Why This Diagnosis — Grad-CAM</span>
-    </div>
-    <div class="panel fade-in">
-      <div class="explain-grid">
-        <div>
-          <div class="explain-img-label">Original</div>
-          <div class="explain-img-wrap">
-            <img id="explain-original" src="" alt="Original leaf" />
-          </div>
-        </div>
-        <div>
-          <div class="explain-img-label">Grad-CAM</div>
-          <div class="explain-img-wrap">
-            <img id="explain-gradcam" src="" alt="Grad-CAM heatmap" />
-          </div>
-        </div>
-      </div>
-      <p class="explain-note" id="explain-note">
-        The heatmap highlights the regions of the leaf that most influenced the model's classification.
-        Warmer colours indicate areas the model focused on most.
-      </p>
-    </div>
-
-    <!-- Model Transparency -->
-    <div class="section-divider">
-      <span class="section-divider-label">Model Reliability</span>
-    </div>
-    <div class="panel fade-in">
-      <div class="transparency-grid">
-        <div class="transparency-item">
-          <div class="t-label">Rice Similarity</div>
-          <div class="t-value" id="t-rice-score">—</div>
-          <div class="t-desc">Out-of-distribution check via PCA + GMM on VGG16 features. Higher = more rice-like.</div>
-        </div>
-        <div class="transparency-item">
-          <div class="t-label">Source</div>
-          <div class="t-value" id="t-source">—</div>
-          <div class="t-desc">Whether the result came from the trained VGG16 model or the demo classifier.</div>
-        </div>
-        <div class="transparency-item">
-          <div class="t-label">Top-1 vs Top-2</div>
-          <div class="t-value" id="t-margin">—</div>
-          <div class="t-desc">A larger margin between the top two predictions means a more confident diagnosis.</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Treatment & Prevention -->
-    <div class="section-divider">
-      <span class="section-divider-label">Treatment &amp; Recommendations</span>
-    </div>
-
-    <div class="action-grid fade-in">
+    <h3 class="section-title">What to do</h3>
+    <div class="action-grid">
       <div class="action-panel treatment">
-        <h3>🧪 Treatment</h3>
+        <h3><i class="ph-bold ph-flask" aria-hidden="true"></i>Treatment</h3>
         <ul class="action-list" id="treatment-list"></ul>
       </div>
       <div class="action-panel prevention">
-        <h3>🛡️ Prevention</h3>
+        <h3><i class="ph-bold ph-shield-check" aria-hidden="true"></i>Prevention</h3>
         <ul class="action-list" id="prevention-list"></ul>
       </div>
     </div>
 
-    <!-- Food Security -->
-    <div class="section-divider">
-      <span class="section-divider-label">Food Security Impact</span>
+    <h3 class="section-title">Where the model looked</h3>
+    <div class="panel">
+      <div class="explain-grid">
+        <div>
+          <div class="explain-img-label">Your photo</div>
+          <div class="explain-img-wrap"><img id="explain-original" src="" alt="Your leaf photo" /></div>
+        </div>
+        <div>
+          <div class="explain-img-label">Grad-CAM heatmap</div>
+          <div class="explain-img-wrap"><img id="explain-gradcam" src="" alt="Grad-CAM heatmap over the leaf" /></div>
+        </div>
+      </div>
+      <p class="explain-note" id="explain-note">Warmer areas influenced the diagnosis most.</p>
     </div>
 
-    <div class="food-sec-grid fade-in" id="food-sec-stats"></div>
-
-    <!-- Charts -->
-    <div class="section-divider">
-      <span class="section-divider-label">Scan History &amp; Yield Context</span>
+    <h3 class="section-title">Reliability</h3>
+    <div class="panel">
+      <div class="transparency-grid">
+        <div class="transparency-item">
+          <div class="t-label">Rice similarity</div>
+          <div class="t-value" id="t-rice-score">—</div>
+          <div class="t-desc">How rice-like the photo looks to the model. Higher is better.</div>
+        </div>
+        <div class="transparency-item">
+          <div class="t-label">Model</div>
+          <div class="t-value" id="t-source">—</div>
+          <div class="t-desc">The model that made this diagnosis.</div>
+        </div>
+        <div class="transparency-item">
+          <div class="t-label">Lead over 2nd guess</div>
+          <div class="t-value" id="t-margin">—</div>
+          <div class="t-desc">A wider lead means a clearer result.</div>
+        </div>
+      </div>
     </div>
-    <div class="charts-grid fade-in">
+
+    <h3 class="section-title">Rice and food security</h3>
+    <div class="food-sec-grid" id="food-sec-stats"></div>
+
+    <h3 class="section-title">Scan history and yield</h3>
+    <div class="charts-grid">
       <div class="chart-panel">
-        <h3>Detections On This Instance</h3>
+        <h3>Diagnoses on this server</h3>
         <div class="chart-wrap" id="detections-wrap"><canvas id="detectionsChart"></canvas></div>
         <div class="empty-state" id="detections-empty" style="display:none">
-          No diagnoses recorded yet. This chart counts what this server has
-          diagnosed — it is not a regional prevalence rate.
+          No diagnoses saved yet. This chart counts this server's results; it is not a regional rate.
         </div>
       </div>
       <div class="chart-panel">
-        <h3>Yield Gap Analysis (t/ha)</h3>
+        <h3>Yield gap, tonnes per hectare</h3>
         <div class="chart-wrap"><canvas id="yieldChart"></canvas></div>
       </div>
     </div>
 
+    <div class="btn-row two result-actions">
+      <button class="btn btn-primary" onclick="scanAnother()">
+        <i class="ph-bold ph-scan" aria-hidden="true"></i>Scan another leaf
+      </button>
+      <button class="btn btn-secondary" id="try-model-btn" onclick="tryAnotherModel()">Try another model</button>
+    </div>
   </div><!-- /results-section -->
+
+  <!-- Reference, least urgent: last -->
+  <div class="panel" style="margin-top:1.75rem">
+    <h3 class="panel-title">Detectable conditions</h3>
+    <div class="disease-grid">
+      <div class="disease-chip healthy"><div class="chip-name">Healthy</div><div class="chip-label" style="font-style:normal">No disease</div></div>
+      <div class="disease-chip"><div class="chip-name">Bacterial leaf blight</div><div class="chip-label">Xanthomonas oryzae</div></div>
+      <div class="disease-chip"><div class="chip-name">Brown spot</div><div class="chip-label">Bipolaris oryzae</div></div>
+      <div class="disease-chip"><div class="chip-name">Leaf blast</div><div class="chip-label">Magnaporthe oryzae</div></div>
+      <div class="disease-chip"><div class="chip-name">Leaf scald</div><div class="chip-label">Microdochium oryzae</div></div>
+      <div class="disease-chip"><div class="chip-name">Narrow brown spot</div><div class="chip-label">Cercospora janseana</div></div>
+      <div class="disease-chip"><div class="chip-name">Neck blast</div><div class="chip-label">Magnaporthe oryzae</div></div>
+      <div class="disease-chip"><div class="chip-name">Rice hispa</div><div class="chip-label">Dicladispa armigera</div></div>
+      <div class="disease-chip"><div class="chip-name">Sheath blight</div><div class="chip-label">Rhizoctonia solani</div></div>
+      <div class="disease-chip"><div class="chip-name">Tungro</div><div class="chip-label" style="font-style:normal">RTSV and RTBV viruses</div></div>
+    </div>
+  </div>
   </section>
 
   <!-- ═══════════════ MAP ═══════════════ -->
   <section class="view" id="view-map">
     <div class="hero">
-      <div class="hero-label">Outbreak Map</div>
-      <h2 class="hero-title">Where disease<br/><em>was detected.</em></h2>
-      <p class="hero-sub">Scans you chose to tag with a location appear here. Location is off by default and never inferred from your network.</p>
+      <div class="hero-label">Map</div>
+      <h2 class="hero-title">Scan locations</h2>
+      <p class="hero-sub">Scans saved with a location. Tagging stays off until you turn it on.</p>
     </div>
 
     <div class="panel">
-      <div class="panel-title">Location Tagging</div>
       <label class="toggle-row" for="loc-toggle">
         <span class="tr-text">
-          <strong>Attach my location to new scans</strong>
-          <em>Uses your browser location, requested only at the moment you run a scan. Stored as coordinates on the scan record — never on the image, which is deleted either way.</em>
+          <strong>Add my location to new scans</strong>
+          <em>Asked for only when you run a scan, and saved on the scan record. Photos are deleted either way.</em>
         </span>
         <input type="checkbox" id="loc-toggle" />
       </label>
@@ -981,10 +789,10 @@
     </div>
 
     <div class="panel">
-      <div class="panel-title">Scan Map</div>
+      <h3 class="panel-title">Map of scans</h3>
       <div id="map-canvas"></div>
       <div class="empty-state" id="map-empty">
-        No located scans yet. Turn on location tagging above, then run a scan from the Detect tab.
+        No scans with a location yet. Turn on tagging above, then scan a leaf.
       </div>
     </div>
   </section>
@@ -993,12 +801,12 @@
   <section class="view" id="view-alerts">
     <div class="hero">
       <div class="hero-label">Alerts</div>
-      <h2 class="hero-title">High-severity<br/><em>detections.</em></h2>
-      <p class="hero-sub">Scans that came back High or Critical severity, newest first. These are your own results from this instance — not a regional outbreak feed.</p>
+      <h2 class="hero-title">High-severity scans</h2>
+      <p class="hero-sub">Results rated High or Critical, newest first. From this server only, not a regional feed.</p>
     </div>
 
     <div class="panel">
-      <div class="panel-title">Needs Attention</div>
+      <h3 class="panel-title">Needs attention</h3>
       <div id="alerts-list" class="mini-list"></div>
     </div>
   </section>
@@ -1006,33 +814,33 @@
   <!-- ═══════════════ PROFILE ═══════════════ -->
   <section class="view" id="view-profile">
     <div class="hero">
-      <div class="hero-label">Profile &amp; Model</div>
-      <h2 class="hero-title">What is actually<br/><em>running here.</em></h2>
-      <p class="hero-sub">PhytoScan has no user accounts. Everything below is read from this instance rather than hardcoded.</p>
+      <div class="hero-label">Profile</div>
+      <h2 class="hero-title">Model and data</h2>
+      <p class="hero-sub">Read live from this server. PhytoScan has no user accounts.</p>
     </div>
 
     <div class="panel">
-      <div class="panel-title">Active Model</div>
+      <h3 class="panel-title">Default model</h3>
       <div id="profile-model" class="kv-list"></div>
     </div>
 
     <div class="panel">
-      <div class="panel-title">Stored Data</div>
-      <div id="profile-storage" class="kv-list"></div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-title">Model Comparison</div>
+      <h3 class="panel-title">Model comparison</h3>
       <div id="model-comparison"></div>
     </div>
 
     <div class="panel">
-      <div class="panel-title">Privacy</div>
+      <h3 class="panel-title">Stored data</h3>
+      <div id="profile-storage" class="kv-list"></div>
+    </div>
+
+    <div class="panel">
+      <h3 class="panel-title">Privacy</h3>
       <ul class="action-list privacy-list">
-        <li>Uploaded photos are deleted from the server the moment the diagnosis is produced.</li>
-        <li>Only a SHA-256 hash and the scan result are kept — never the image itself.</li>
-        <li>Images rejected as non-rice are deleted without ever being recorded as a scan.</li>
-        <li>Coordinates are attached only while location tagging is switched on in the Map tab.</li>
+        <li>Photos are deleted from the server as soon as the diagnosis is made.</li>
+        <li>Only a SHA-256 hash and the result are kept, never the image.</li>
+        <li>Photos rejected as non-rice are deleted and not saved as scans.</li>
+        <li>Coordinates are saved only while location tagging is on.</li>
       </ul>
     </div>
   </section>
@@ -1040,16 +848,15 @@
 </main>
 
 <footer>
-  <p>PhytoScan — Rice Leaf Disease Detection · For demonstration purposes.<br/>
-  Always consult a local agronomist for field treatment decisions.</p>
+  <p>PhytoScan is a demonstration tool. Ask a local agronomist before treating a field.</p>
 </footer>
 
-<nav class="bottom-nav">
-  <button class="nav-item" data-view="home"><span class="nav-ico">🏠</span>Home</button>
-  <button class="nav-item active" data-view="detect"><span class="nav-ico">🔍</span>Detect</button>
-  <button class="nav-item" data-view="map"><span class="nav-ico">📍</span>Map</button>
-  <button class="nav-item" data-view="alerts"><span class="nav-ico">🔔</span>Alerts<span class="nav-badge" id="nav-alert-badge"></span></button>
-  <button class="nav-item" data-view="profile"><span class="nav-ico">👤</span>Profile</button>
+<nav class="bottom-nav" aria-label="Main">
+  <button class="nav-item" data-view="home"><span class="nav-ico"><i class="ph-bold ph-house" aria-hidden="true"></i></span>Home</button>
+  <button class="nav-item" data-view="map"><span class="nav-ico"><i class="ph-bold ph-map-pin" aria-hidden="true"></i></span>Map</button>
+  <button class="nav-item nav-main active" data-view="detect"><span class="nav-ico"><i class="ph-bold ph-scan" aria-hidden="true"></i></span>Scan</button>
+  <button class="nav-item" data-view="alerts"><span class="nav-ico"><i class="ph-bold ph-bell" aria-hidden="true"></i></span>Alerts<span class="nav-badge" id="nav-alert-badge"></span></button>
+  <button class="nav-item" data-view="profile"><span class="nav-ico"><i class="ph-bold ph-user" aria-hidden="true"></i></span>Profile</button>
 </nav>
 
 </div><!-- /app -->
@@ -1061,20 +868,22 @@ let yieldChart = null;
 
 // ── Disease id -> display name (shared by every view) ──
 const DISEASE_NAMES = {
-  bacterial_leaf_blight: 'Bacterial Leaf Blight',
-  brown_spot: 'Brown Spot',
+  bacterial_leaf_blight: 'Bacterial leaf blight',
+  brown_spot: 'Brown spot',
   healthy: 'Healthy',
-  leaf_blast: 'Leaf Blast',
-  leaf_scald: 'Leaf Scald',
-  narrow_brown_spot: 'Narrow Brown Spot',
-  neck_blast: 'Neck Blast',
-  rice_hispa: 'Rice Hispa',
-  sheath_blight: 'Sheath Blight',
+  leaf_blast: 'Leaf blast',
+  leaf_scald: 'Leaf scald',
+  narrow_brown_spot: 'Narrow brown spot',
+  neck_blast: 'Neck blast',
+  rice_hispa: 'Rice hispa',
+  sheath_blight: 'Sheath blight',
   tungro: 'Tungro',
   unknown: 'Unknown'
 };
 
 function prettyName(id) { return DISEASE_NAMES[id] || id; }
+// Sentence case for display: 'Bacterial Leaf Blight' -> 'Bacterial leaf blight'.
+function sentence(name) { const t = String(name || ''); return t.charAt(0) + t.slice(1).toLowerCase(); }
 
 function escapeHtml(v) {
   return String(v == null ? '' : v).replace(/[&<>"']/g, c => (
@@ -1111,12 +920,12 @@ function isUrgent(scan) {
 
 function scanRow(s) {
   const sev = (s.severity || '').toLowerCase();
-  const cls = isUrgent(s) ? 'sev-high' : (sev === 'medium' ? 'sev-medium' : '');
-  const pin = (s.latitude != null && s.longitude != null) ? ' · 📍' : '';
+  const cls = isUrgent(s) ? 'sev-high' : (sev.includes('medium') ? 'sev-medium' : '');
+  const pin = (s.latitude != null && s.longitude != null) ? ' · <i class="ph-bold ph-map-pin" aria-label="located"></i>' : '';
   return `
     <div class="mini-row ${cls}">
       <div class="mr-main">
-        <div class="mr-name">${escapeHtml(s.disease_name)}</div>
+        <div class="mr-name">${escapeHtml(sentence(s.disease_name))}</div>
         <div class="mr-sub">${escapeHtml(s.severity)} · ${timeAgo(s.scanned_at)}${pin}</div>
       </div>
       <div class="mr-val">${s.confidence}%</div>
@@ -1229,7 +1038,9 @@ async function loadMap() {
   if (!mapObj) {
     mapObj = L.map('map-canvas');
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 18,
+      // Coordinates arrive rounded to about 1 km, so street-level zoom would
+      // suggest a precision the data does not have.
+      maxZoom: 14,
       attribution: '&copy; OpenStreetMap contributors'
     }).addTo(mapObj);
   }
@@ -1239,16 +1050,16 @@ async function loadMap() {
     const sev = (s.severity || '').toLowerCase();
     const color = isUrgent(s) ? '#e5484d' : (sev === 'medium' ? '#e0952a' : '#1f7a3d');
     return L.circleMarker([s.latitude, s.longitude], {
-      radius: 8, color: color, fillColor: color, fillOpacity: 0.55, weight: 2
+      radius: 9, color: '#ffffff', weight: 2, fillColor: color, fillOpacity: 0.92
     }).addTo(mapObj).bindPopup(
-      `<strong>${escapeHtml(s.disease_name)}</strong><br/>` +
+      `<strong>${escapeHtml(sentence(s.disease_name))}</strong><br/>` +
       `${s.confidence}% · ${escapeHtml(s.severity)}<br/>${timeAgo(s.scanned_at)}`
     );
   });
 
   // The container was display:none until now, so Leaflet must re-measure it.
   mapObj.invalidateSize();
-  mapObj.fitBounds(L.latLngBounds(located.map(s => [s.latitude, s.longitude])).pad(0.3));
+  mapObj.fitBounds(L.latLngBounds(located.map(s => [s.latitude, s.longitude])).pad(0.3), { maxZoom: 12 });
 }
 
 // ── Location opt-in (per browser, never on by default) ──
@@ -1301,48 +1112,25 @@ function fmtParams(n) {
 }
 
 async function loadModels() {
-  const panel = document.getElementById('model-panel');
-  const list  = document.getElementById('model-list');
-  const hint  = document.getElementById('model-hint');
+  const panel  = document.getElementById('model-panel');
+  const select = document.getElementById('model-select');
   try {
     const data = await getJSON('/models');
     availableModels = data.models || [];
     selectedModel = data.default || (availableModels[0] || {}).key || null;
 
-    // One model is not a choice - showing a selector would be noise.
+    // One model is not a choice - a selector would be noise.
     if (availableModels.length < 2) {
       panel.style.display = 'none';
+      document.getElementById('try-model-btn').style.display = 'none';
+      updateModelHint();
       return;
     }
     panel.style.display = 'block';
-
-    list.innerHTML = availableModels.map(m => {
-      const bits = [];
-      if (m.accuracy_pct != null) bits.push(m.accuracy_pct + '% test acc');
-      if (m.params) bits.push(fmtParams(m.params));
-      bits.push(m.ood_enabled ? 'OOD gate on' : 'no OOD gate');
-      if (!m.gradcam) bits.push('no Grad-CAM');
-      return `
-        <label class="model-opt ${m.key === selectedModel ? 'selected' : ''}" data-key="${m.key}">
-          <input type="radio" name="model-choice" value="${escapeHtml(m.key)}"
-                 ${m.key === selectedModel ? 'checked' : ''} />
-          <span class="mo-body">
-            <span class="mo-name">${escapeHtml(m.label)}${m.is_default ? '<em class="mo-badge">default</em>' : ''}</span>
-            <span class="mo-desc">${escapeHtml(m.description)}</span>
-            <span class="mo-meta">${escapeHtml(bits.join(' \u00b7 '))}</span>
-          </span>
-        </label>`;
-    }).join('');
-
-    list.querySelectorAll('input[name="model-choice"]').forEach(input => {
-      input.addEventListener('change', () => {
-        selectedModel = input.value;
-        list.querySelectorAll('.model-opt').forEach(el => {
-          el.classList.toggle('selected', el.dataset.key === selectedModel);
-        });
-        updateModelHint();
-      });
-    });
+    select.innerHTML = availableModels.map(m =>
+      `<option value="${escapeHtml(m.key)}" ${m.key === selectedModel ? 'selected' : ''}>` +
+      `${escapeHtml(m.label)}${m.is_default ? ' (default)' : ''}</option>`).join('');
+    select.addEventListener('change', () => { selectedModel = select.value; updateModelHint(); });
     updateModelHint();
   } catch (err) {
     panel.style.display = 'none';
@@ -1352,10 +1140,17 @@ async function loadModels() {
 function updateModelHint() {
   const m = availableModels.find(x => x.key === selectedModel);
   const hint = document.getElementById('model-hint');
-  if (!m) { hint.textContent = ''; return; }
-  hint.textContent = m.ood_enabled
-    ? 'Run the same image through different models to compare them directly.'
-    : 'This model has no OOD detector, so non-rice images will NOT be rejected — it will return a rice diagnosis for any photo.';
+  const meta = document.getElementById('model-meta');
+  if (!m) { hint.textContent = ''; meta.textContent = ''; return; }
+  document.getElementById('header-model').textContent = m.label.replace(/\s*\(.*\)\s*$/, '');
+  const bits = [];
+  if (m.accuracy_pct != null) bits.push(m.accuracy_pct + '% test accuracy');
+  if (m.params) bits.push(fmtParams(m.params));
+  if (!m.gradcam) bits.push('no heatmap');
+  meta.textContent = bits.join(' · ');
+  hint.classList.toggle('warn', !m.ood_enabled);
+  hint.textContent = m.ood_enabled ? ''
+    : 'This model has no rice check, so it will give a rice diagnosis for any photo.';
 }
 
 // ── Model comparison (Profile) ─────────────────────
@@ -1459,7 +1254,10 @@ function handleFile(file) {
     document.getElementById('preview-img').src = ev.target.result;
     document.getElementById('preview-filename').textContent = file.name;
     document.getElementById('preview-container').style.display = 'block';
+    document.getElementById('guides').style.display = 'none';
     dropZone.style.display = 'none';
+    setAnalyzeLook(false);
+    document.getElementById('analyze-btn').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
   reader.readAsDataURL(file);
   checkReady();
@@ -1469,8 +1267,35 @@ function clearImage() {
   selectedFile = null;
   fileInput.value = '';
   document.getElementById('preview-container').style.display = 'none';
+  document.getElementById('guides').style.display = '';
   dropZone.style.display = 'block';
+  document.getElementById('btn-text').textContent = 'Analyze leaf';
+  setAnalyzeLook(false);
   checkReady();
+}
+
+// After a result, re-running is the secondary action; "Scan another leaf" is primary.
+function setAnalyzeLook(secondary) {
+  const b = document.getElementById('analyze-btn');
+  b.classList.toggle('btn-secondary', secondary);
+  b.classList.toggle('btn-primary', !secondary);
+}
+
+function scanAnother() {
+  clearImage();
+  document.getElementById('results-section').classList.remove('visible');
+  document.getElementById('upload-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function tryAnotherModel() {
+  const sel = document.getElementById('model-select');
+  document.getElementById('model-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => sel.focus({ preventScroll: true }), 400);
+}
+
+function chooseAnotherPhoto() {
+  dismissOOD();
+  document.getElementById('file-input').click();
 }
 
 function checkReady() {
@@ -1498,25 +1323,39 @@ async function runAnalysis() {
     formData.append('longitude', coords.lng);
   }
 
+  showAnalyzeError('');
   try {
     const res = await fetch('/analyze', { method: 'POST', body: formData });
-    const data = await res.json();
+    // Every server error is JSON, but a proxy in front of it may not be.
+    const data = await res.json().catch(() => ({}));
 
     if (res.status === 422 && data.error === 'ood_rejected') {
       showOODModal(data);
       return;
     }
     if (!res.ok) {
-      throw new Error(data.error || data.message || 'Server error');
+      const fallback = {
+        413: 'That image is too large. Use a smaller photo.',
+        429: 'Too many scans in a short time. Wait a minute and try again.',
+        503: 'Diagnosis is unavailable right now. Please try again later.'
+      }[res.status] || 'The scan could not be completed. Please try again.';
+      showAnalyzeError(data.message || fallback);
+      return;
     }
     renderResults(data);
   } catch (err) {
-    alert('Analysis error: ' + err.message);
+    showAnalyzeError('Could not reach the server. Check your connection and try again.');
   } finally {
     document.getElementById('spinner-wrap').classList.remove('active');
-    document.getElementById('btn-text').textContent = '🔬 Analyze Again';
+    document.getElementById('btn-text').textContent = selectedFile ? 'Analyze again' : 'Analyze leaf';
     document.getElementById('analyze-btn').disabled = false;
   }
+}
+
+function showAnalyzeError(msg) {
+  const el = document.getElementById('analyze-error');
+  el.textContent = msg;
+  el.hidden = !msg;
 }
 
 // ── Render results ─────────────────────────────────
@@ -1525,34 +1364,25 @@ function renderResults(data) {
   const fs = data.food_security;
   const stats = data.stats;
 
-  // Alert banner
-  const banner = document.getElementById('alert-banner');
-  if (d.id === 'healthy') {
-    banner.className = 'alert-banner healthy fade-in';
-    banner.innerHTML = `<span class="alert-icon">✅</span><span><strong>No Disease Detected.</strong> This leaf appears healthy, identified with ${d.confidence}% confidence.</span>`;
-  } else {
-    banner.className = 'alert-banner diseased fade-in';
-    banner.innerHTML = `<span class="alert-icon">⚠️</span><span><strong>Disease Detected:</strong> ${d.name} identified with ${d.confidence}% confidence. Severity: <strong>${d.severity}</strong>.</span>`;
-  }
-
   // Header tint (light theme)
   const headerEl = document.getElementById('diag-header');
-  headerEl.style.background = `linear-gradient(135deg, ${hexToRgba(d.color, 0.10)}, rgba(255,255,255,0))`;
+  headerEl.style.background = '';
 
   // Diagnosis name colour follows healthy vs diseased
   const nameEl = document.getElementById('diag-name');
-  nameEl.style.color = d.id === 'healthy' ? '#1f7a3d' : '#e5484d';
+  nameEl.style.color = '';
 
   // Severity badge
   const badge = document.getElementById('severity-badge');
-  const sevColors = { 'Critical':'#e5484d','High':'#e5484d','Medium':'#e0952a','Low':'#1f7a3d','None':'#1f7a3d' };
-  const sevBg = sevColors[d.severity] || '#6b7a70';
-  badge.textContent = d.severity === 'None' ? 'HEALTHY' : `${d.severity.toUpperCase()} RISK`;
-  badge.style.background = hexToRgba(sevBg, 0.12);
-  badge.style.border = `1px solid ${hexToRgba(sevBg, 0.3)}`;
-  badge.style.color = sevBg;
+  // Muted pastel pairs: [background, text]
+  const SEV = { Critical: ['#fdeceb','#b23336'], High: ['#fdeceb','#b23336'],
+                Medium: ['#fbf1df','#8a5a10'], Low: ['#e8f3ea','#1b6b34'], None: ['#e8f3ea','#1b6b34'] };
+  const [sevBg, sevFg] = SEV[d.severity] || ['#eef1ef', '#5e6c63'];
+  badge.textContent = d.severity === 'None' ? 'Healthy' : `${d.severity} risk`;
+  badge.style.background = sevBg;
+  badge.style.color = sevFg;
 
-  nameEl.textContent = d.name;
+  nameEl.textContent = sentence(d.name);
   document.getElementById('diag-pathogen').textContent = d.pathogen !== 'None' ? d.pathogen : '';
   document.getElementById('conf-num').textContent = d.confidence + '%';
   document.getElementById('diag-symptoms').textContent = d.symptoms;
@@ -1580,13 +1410,12 @@ function renderResults(data) {
   if (data.gradcam_overlay) {
     document.getElementById('explain-gradcam').src = data.gradcam_overlay;
     document.getElementById('explain-note').textContent =
-      "The heatmap highlights the regions of the leaf that most influenced the model's classification. " +
-      "Warmer colours indicate areas the model focused on most, so you can verify it is reasoning from the lesion area rather than the background.";
+      "Warmer areas influenced the diagnosis most. Check that they sit on the lesions, not the background.";
   } else {
     document.getElementById('explain-gradcam').src = document.getElementById('preview-img').src;
     document.getElementById('explain-note').textContent =
-      "Grad-CAM heatmap unavailable for this prediction (demo classifier or unsupported architecture). " +
-      "When the trained VGG16 model is active, this panel highlights the leaf regions that most influenced the diagnosis.";
+      "No heatmap for this model, so your photo is shown twice. " +
+      "Models with Grad-CAM shade the parts of the leaf that drove the diagnosis.";
   }
 
   // Model transparency
@@ -1632,14 +1461,17 @@ function renderResults(data) {
   renderYieldChart(stats.yield_data);
 
   document.getElementById('results-section').classList.add('visible');
+  setAnalyzeLook(true);
   document.getElementById('results-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
   refreshAlertBadge();
 }
 
 // ── OOD Modal ─────────────────────────────────────
 function showOODModal(data) {
-  document.getElementById('ood-message').textContent = data.message ||
-    "This image doesn't look like a rice leaf. Please upload a clear plant photo.";
+  // The title already says it is not rice; the server's message repeats that,
+  // so the dialog says only what to do next.
+  document.getElementById('ood-message').textContent =
+    'Nothing was saved. Try a clear close-up of a single rice leaf.';
   const score = Math.round(data.rice_score || 0);
   document.getElementById('ood-score-text').textContent = score + '/100';
   setTimeout(() => { document.getElementById('ood-score-fill').style.width = score + '%'; }, 100);
@@ -1669,7 +1501,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // ── Charts ─────────────────────────────────────────
 const CHART_GRID = 'rgba(20,50,30,0.06)';
-const CHART_TICK = '#6b7a70';
+const CHART_TICK = '#5e6c63';
+const CHART_FONT = { family: "'JetBrains Mono', ui-monospace, monospace", size: 11 };
+const CHART_TIP = { backgroundColor: '#0f5226', titleColor: '#ffffff', bodyColor: '#d6ecd9', padding: 10, cornerRadius: 8, displayColors: false };
 
 // Detection COUNTS from this instance's scan history - deliberately not
 // percentages. A fixed 0-60 axis and a "% prevalence" label previously made
@@ -1691,28 +1525,28 @@ function renderDetectionsChart(detections, detectedName) {
 
   if (prevChart) prevChart.destroy();
   const ctx = document.getElementById('detectionsChart').getContext('2d');
-  const bgColors = labels.map(l => l === detectedName ? 'rgba(229,72,77,0.85)' : 'rgba(46,158,82,0.65)');
-  const borderColors = labels.map(l => l === detectedName ? '#e5484d' : '#1f7a3d');
+  const bgColors = labels.map(l => l === detectedName ? '#e5484d' : '#6cc27f');
+  const borderColors = bgColors;
   const maxVal = Math.max.apply(null, values);
 
   prevChart = new Chart(ctx, {
     type: 'bar',
     data: { labels, datasets: [{ label: 'Diagnoses', data: values,
-      backgroundColor: bgColors, borderColor: borderColors, borderWidth: 1, borderRadius: 6 }] },
+      backgroundColor: bgColors, borderColor: borderColors, borderWidth: 0, borderRadius: 4, maxBarThickness: 40 }] },
     options: {
       responsive: true, maintainAspectRatio: false,
       plugins: {
         legend: { display: false },
-        tooltip: { backgroundColor: '#0f5226', titleColor: '#fff', bodyColor: '#d6ecd9',
+        tooltip: { ...CHART_TIP,
           callbacks: {
             label: ctx => ` diagnosed ${ctx.parsed.y} ${ctx.parsed.y === 1 ? 'time' : 'times'} here`
           } }
       },
       scales: {
-        x: { ticks: { color: CHART_TICK, font: { size: 10 }, maxRotation: 25 }, grid: { color: CHART_GRID } },
+        x: { ticks: { color: CHART_TICK, font: CHART_FONT, maxRotation: 25 }, grid: { display: false }, border: { color: '#e6e9e7' } },
         // Integer ticks, scaled to the data - counts have no fixed ceiling.
-        y: { ticks: { color: CHART_TICK, font: { size: 10 }, precision: 0, stepSize: 1 },
-             grid: { color: CHART_GRID }, beginAtZero: true,
+        y: { ticks: { color: CHART_TICK, font: CHART_FONT, precision: 0, stepSize: 1 },
+             grid: { color: CHART_GRID }, border: { display: false }, beginAtZero: true,
              suggestedMax: Math.max(4, maxVal + 1) }
       }
     }
@@ -1725,18 +1559,18 @@ function renderYieldChart(yieldData) {
   yieldChart = new Chart(ctx, {
     type: 'bar',
     data: { labels: yieldData.labels, datasets: [{ label: 'Yield (t/ha)', data: yieldData.values,
-      backgroundColor: ['rgba(108,194,127,0.7)','rgba(46,158,82,0.7)','rgba(224,149,42,0.7)'],
-      borderColor: ['#6cc27f','#1f7a3d','#e0952a'], borderWidth: 1, borderRadius: 6 }] },
+      backgroundColor: ['#6cc27f','#1f7a3d','#e0952a'],
+      borderColor: ['#6cc27f','#1f7a3d','#e0952a'], borderWidth: 0, borderRadius: 4, maxBarThickness: 56 }] },
     options: {
       responsive: true, maintainAspectRatio: false,
       plugins: {
         legend: { display: false },
-        tooltip: { backgroundColor: '#0f5226', titleColor: '#fff', bodyColor: '#d6ecd9',
+        tooltip: { ...CHART_TIP,
           callbacks: { label: ctx => ` ${ctx.parsed.y} t/ha` } }
       },
       scales: {
-        x: { ticks: { color: CHART_TICK, font: { size: 10 } }, grid: { color: CHART_GRID } },
-        y: { ticks: { color: CHART_TICK, font: { size: 10 } }, grid: { color: CHART_GRID }, beginAtZero: true }
+        x: { ticks: { color: CHART_TICK, font: CHART_FONT }, grid: { display: false }, border: { color: '#e6e9e7' } },
+        y: { ticks: { color: CHART_TICK, font: CHART_FONT }, grid: { color: CHART_GRID }, border: { display: false }, beginAtZero: true }
       }
     }
   });

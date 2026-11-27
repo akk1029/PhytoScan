@@ -603,18 +603,35 @@ VGG16Classifier = RiceClassifier
 _classifiers: dict = {}
 
 
-def load_all_models():
-    """Load every model whose artifacts are present, at Flask startup."""
+def load_all_models(enabled=None):
+    """
+    Load every model whose artifacts are present, at Flask startup.
+
+    `enabled` limits which models load: None means all, an empty set means
+    none (useful for tests and for small servers), otherwise a set of keys
+    from MODEL_SPECS. Each loaded model costs memory in every server
+    process, so a host with little RAM should enable one or two.
+    """
     global _classifiers
     _classifiers = {}
     print("\n[PhytoScan] Loading rice models...")
 
+    if enabled is not None:
+        unknown = set(enabled) - set(MODEL_SPECS)
+        if unknown:
+            print(f"  ⚠️  Unknown model key(s) ignored: {', '.join(sorted(unknown))}")
+        if not enabled:
+            print("[PhytoScan] Models ready: 0 (ENABLED_MODELS=none)\n")
+            return
+
     if not TF_AVAILABLE:
-        print("  ⏭️  TensorFlow not installed — using mock classifier")
+        print("  ⏭️  TensorFlow not installed — no models can load")
         print("[PhytoScan] Models ready: 0\n")
         return
 
     for key, spec in MODEL_SPECS.items():
+        if enabled is not None and key not in enabled:
+            continue
         model_path = os.path.join(MODELS_DIR, spec["model"])
         class_path = os.path.join(MODELS_DIR, spec["classes"])
         if not (os.path.exists(model_path) and os.path.exists(class_path)):
@@ -627,7 +644,8 @@ def load_all_models():
             print(f"    ❌ {key} — failed: {exc}")
 
     if not _classifiers:
-        print("  ⏭️  No trained models found — mock fallback in use")
+        print("  ⏭️  No trained models found (the app uses the demo classifier "
+              "only if ALLOW_MOCK is on)")
         print("     Train one with train_rice_vgg16.py or train_rice_baseline.py")
 
     print(f"[PhytoScan] Models ready: {len(_classifiers)} "

@@ -1,0 +1,46 @@
+# ── Runtime dependencies, pinned ─────────────────────────────────
+# Everything the web app needs EXCEPT TensorFlow, which is installed
+# separately so each environment picks the right build:
+#   Docker / Linux servers:  tensorflow-cpu==2.10.1   (see Dockerfile)
+#   local GPU (Windows):     tensorflow==2.10.*        (see requirements.txt)
+#
+# Pins match the environment the models and OOD detectors were built in.
+# The OOD detectors are pickled scikit-learn objects and the models are
+# Keras 2.10 files: upgrading scikit-learn or TensorFlow can stop them
+# loading. Change these only together with a rebuild of the artifacts.
+
+# Web
+Flask==2.3.3
+Werkzeug==2.3.8
+Jinja2==3.1.6
+itsdangerous==2.2.0
+click==8.4.1
+blinker==1.9.0
+MarkupSafe==3.0.3
+
+# Database
+SQLAlchemy==2.0.58
+Flask-SQLAlchemy==3.1.1
+Flask-Migrate==4.1.0
+alembic==1.20.1
+Mako==1.4.3
+psycopg[binary]==3.2.13
+
+# Abuse protection
+Flask-Limiter==3.12
+limits==5.8.0
+
+# ML runtime
+numpy==1.26.4
+scipy==1.15.3
+scikit-learn==1.7.2
+joblib==1.5.3
+threadpoolctl==3.6.0
+pillow==12.2.0
+matplotlib==3.10.9
+
+# Production server (Linux only; on Windows use `python app.py` or waitress)
+gunicorn==23.0.0; platform_system != "Windows"
+
+# Optional: reads a local .env file
+python-dotenv==1.2.4

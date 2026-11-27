@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Tests (${{ matrix.database }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, postgres]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: phytoscan
+          POSTGRES_PASSWORD: phytoscan
+          POSTGRES_DB: phytoscan_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U phytoscan"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgresql://phytoscan:phytoscan@localhost:5432/phytoscan_test' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+          cache-dependency-path: requirements-deploy.txt
+      # Tests run without TensorFlow: models are disabled and the demo
+      # classifier stands in, so CI stays fast and needs no weights.
+      - run: pip install -r requirements-deploy.txt pytest==8.4.2
+      - run: python -m pytest -q tests
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t phytoscan:ci .
+      # No weights in CI, so check the image starts and fails loudly rather
+      # than serving demo diagnoses.
+      - name: Container refuses to start without weights
+        run: |
+          set +e
+          docker run --rm -e SECRET_KEY=ci phytoscan:ci > out.txt 2>&1
+          code=$?
+          cat out.txt
+          test $code -ne 0 && grep -q "missing" out.txt

@@ -1,0 +1,30 @@
+# Keep the image small and free of local data.
+.git
+.github
+.claude
+.taste-skill
+.venv
+venv
+env
+.vscode
+.idea
+**/__pycache__
+**/*.pyc
+.pytest_cache
+tests
+
+# Local data: never ship anyone's scans, photos or coordinates
+.env
+*.local.env
+database/*.db
+database/*.db-wal
+database/*.db-shm
+static/uploads/*
+!static/uploads/.gitkeep
+
+# Training-only artifacts
+rice_dataset
+models/weights/*_phase1_best.keras
+models/weights/*_phase2_best.keras
+models/weights/*.h5
+*.ipynb

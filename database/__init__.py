@@ -1,3 +1,4 @@
-from .db import get_db, init_db, DBHelper
+from .db import DBHelper, seed_reference_tables
+from .models import db
 
-__all__ = ["get_db", "init_db", "DBHelper"]
+__all__ = ["DBHelper", "seed_reference_tables", "db"]

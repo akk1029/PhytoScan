@@ -1,0 +1,44 @@
+{
+  "files": {
+    "rice_vgg16.keras": {
+      "model": "vgg16",
+      "bytes": 120351440,
+      "sha256": "0ad8730b3440d1ba58d79a94a4e3e181ef2b32f7f9aa3869fce9770a17dd72a5"
+    },
+    "rice_ood_detector.pkl": {
+      "model": "vgg16",
+      "bytes": 629867,
+      "sha256": "583780fffb64786b1cbda1e4cee5de6239a66f1f4a67216e882986162b207d06"
+    },
+    "rice_simple_cnn.keras": {
+      "model": "simple_cnn",
+      "bytes": 15092448,
+      "sha256": "2d808a4635ec9ed3e674f93e3bd557ec5243fd3f0f91ca916c3ab53152937f66"
+    },
+    "rice_simple_cnn_ood_detector.pkl": {
+      "model": "simple_cnn",
+      "bytes": 563367,
+      "sha256": "4d1d5e62c503db4a9b8fb3d42ebc1beef8862e68a445cc9438b8ec3667606c01"
+    },
+    "rice_mobilenetv2.keras": {
+      "model": "mobilenetv2",
+      "bytes": 25447848,
+      "sha256": "a4292eca50d3548504b2d15b75422b6c055e00267f532de7161d0ae824121615"
+    },
+    "rice_mobilenetv2_ood_detector.pkl": {
+      "model": "mobilenetv2",
+      "bytes": 563662,
+      "sha256": "aea6d41a105d282ebc5eb04728980d394f660920da726a5365e793752b937221"
+    },
+    "rice_resnet50.keras": {
+      "model": "resnet50",
+      "bytes": 172415256,
+      "sha256": "1bec14db5ed29bdb2ac02c302294985e1b7a5c70304f076a2273e0b70f7c6f7e"
+    },
+    "rice_resnet50_ood_detector.pkl": {
+      "model": "resnet50",
+      "bytes": 1124746,
+      "sha256": "db3375fd30612d3622127de64c2ef9a6f40d75992e8375e16649bb9194ba1f52"
+    }
+  }
+}

@@ -43,3 +43,23 @@ Thumbs.db
 desktop.ini
 .idea/
 .vscode/
+
+# ── Claude Code skills (third-party, ~39 MB) ─────────────────────
+# design-taste-frontend: Leonxlnx/taste-skill, see SOURCE.txt inside.
+.claude/skills/design-taste-frontend/
+.taste-skill/
+# taste-skill-classics and imagegen-skills (third-party, see SOURCE.txt inside each)
+.claude/skills/industrial-brutalist-ui/
+.claude/skills/gpt-taste/
+.claude/skills/minimalist-ui/
+.claude/skills/high-end-visual-design/
+.claude/skills/stitch-design-taste/
+.claude/skills/design-taste-frontend-v1/
+.claude/skills/design-taste-frontend-v2-experimental/
+.claude/skills/brandkit/
+.claude/skills/image-to-code/
+.claude/skills/imagegen-frontend-mobile/
+.claude/skills/imagegen-frontend-web/
+
+# ── Tests ──
+.pytest_cache/

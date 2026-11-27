@@ -55,24 +55,23 @@ image on disk after the diagnosis is produced.
 - **Affected-area estimate.** A lightweight colour-threshold heuristic estimates
   the percentage of leaf surface showing disease symptoms (brown/yellow/dark
   pixels).
-- **Mock fallback.** If no trained model is present, the app runs with a random
-  "mock" classifier so the UI and database layer can be developed and tested
-  without a GPU or trained weights.
+- **Demo classifier for development.** With no trained model, development mode
+  can run a random demo classifier so the UI can be worked on without weights.
+  It is off in production, where a missing model returns HTTP 503 instead.
 
 **Security & database layer**
 
-- **SQLite persistence** for uploads, scans, disease reference data, and food
-  security statistics.
-- **SHA-256 hashing and deduplication** — identical re-uploads reuse the
-  existing database record instead of storing the same image twice.
-- **Parameterized queries throughout** — no string-built SQL anywhere, so the
-  data layer is not exposed to SQL injection.
+- **SQLAlchemy + Alembic migrations** on SQLite locally and PostgreSQL in
+  hosting, for uploads, scans, disease reference data and food-security stats.
+- **SHA-256 hashing** — identical re-uploads reuse the existing `uploads` row.
+- **Parameterized queries throughout** — all access goes through SQLAlchemy, so
+  the data layer is not exposed to SQL injection.
 - **Filename sanitization** — uploaded filenames are never trusted; a UUID4 temp
   name plus `secure_filename()` prevents path traversal.
 - **Zero-footprint storage** — the uploaded image is deleted from disk the
   moment inference finishes. Only the hash and scan metadata persist; the photo
-  itself does not linger on the server. OOD-rejected images are deleted too and
-  never enter the scan history.
+  itself does not linger on the server. Rejected images leave neither a file
+  nor a database row behind.
 
 ---
 
@@ -133,50 +132,59 @@ at inference time.
 
 ```
 PhytoScan/
-├── app.py                     # Flask backend: routes, upload handling, orchestration
+├── app.py                     # Flask app factory, routes, upload handling
+├── config.py                  # Every setting, read from environment variables
+├── wsgi.py                    # Production entry point (gunicorn wsgi:app)
+├── manage.py                  # CLI app: migrations and data import, no models loaded
+├── gunicorn.conf.py           # Production server settings (one worker, threads)
+├── Dockerfile, .dockerignore  # Production image (CPU TensorFlow 2.10)
+├── .env.example               # Every environment variable, documented
+├── requirements.txt           # Local development (pins + TensorFlow 2.10 + pytest)
+├── requirements-deploy.txt    # Pinned runtime set used by Docker and CI
+├── requirements-train.txt     # Training-only extras
 ├── rice_common.py             # Shared class map + data pipeline (used by both trainers)
+├── rice_layers.py             # Custom Keras layer baked into the baseline models
 ├── train_rice_vgg16.py        # Train the VGG16 classifier (two-phase fine-tuning)
 ├── train_rice_baseline.py     # Train an alternative model to compare against it
 ├── benchmark_models.py        # Evaluate every trained model on the same test set
 ├── build_ood_detector.py      # Build the PCA + GMM OOD detector (run after training)
-├── requirements.txt
 │
 ├── models/
 │   ├── model_loader.py        # Inference pipeline: OOD gate, classify, Grad-CAM, top-3
-│   └── weights/               # Trained artifacts live here
-│       ├── rice_vgg16.keras           # (produced by training — not always committed)
-│       ├── rice_class_indices.json    # class index → disease_id map
-│       ├── rice_ood_detector.pkl      # (produced by build_ood_detector.py)
-│       ├── rice_ood_config.json       # human-readable OOD summary
-│       └── rice_metadata.json         # training run metadata (accuracy, epochs, etc.)
+│   └── weights/               # Trained artifacts (.keras/.pkl are not in git)
+│       ├── manifest.json      # SHA-256 of every runtime weight file
+│       ├── rice_*.keras       # one model per architecture
+│       ├── rice_*_ood_detector.pkl
+│       └── rice_*_{class_indices,metadata,ood_config}.json
 │
 ├── database/
-│   ├── db.py                  # SQLite connection, schema init, query helpers
-│   ├── schema.sql             # Tables: uploads, scans, diseases, food_security
-│   └── phytoscan.db           # (created + seeded automatically on first run)
+│   ├── models.py              # SQLAlchemy models: uploads, scans, diseases, food_security
+│   ├── db.py                  # Query helpers (DBHelper) and reference-data seeding
+│   └── app.db                 # Local SQLite database (created on first run, not in git)
+├── migrations/                # Alembic migrations (flask --app manage db ...)
+├── scripts/
+│   ├── fetch_weights.py       # Download + verify weights against the manifest
+│   ├── import_legacy_db.py    # Copy data from the pre-SQLAlchemy phytoscan.db
+│   └── docker-entrypoint.sh   # weights → migrations → gunicorn
+├── tests/                     # pytest suite (runs without TensorFlow or weights)
+├── .github/workflows/ci.yml   # Tests on SQLite + Postgres, Docker build
 │
 ├── data/
 │   └── disease_db.json        # Seed data: disease reference + food-security stats
-│
 ├── templates/
-│   └── index.html             # Single-page UI (upload, Grad-CAM overlay, charts)
-│
-└── rice_dataset/              # Training data (train/ and test/, one folder per class)
-    ├── train/<class>/...
-    └── test/<class>/...
+│   └── index.html             # Single-page UI
+└── rice_dataset/              # Training data, downloaded separately (not in git)
 ```
 
 ---
 
 ## Quick start (running the app)
 
-Requires **Python 3.10+**.
+Requires **Python 3.10**. TensorFlow is pinned to 2.10, the version every
+model was built with (and the last with native Windows GPU support).
 
 ```bash
-# 1. Install dependencies
 pip install -r requirements.txt
-
-# 2. Run the app
 python app.py
 ```
 
@@ -184,21 +192,28 @@ Then open **http://localhost:5000**.
 
 On first run:
 
-- The SQLite database (`database/phytoscan.db`) is created and seeded
-  automatically from `data/disease_db.json`. Delete that file any time you want
-  a completely fresh database.
-- Model weights are **not tracked in git** (`rice_vgg16.keras` is ~115 MB, and
-  `.gitignore` excludes `*.keras`, `*.h5`, and `*.pkl`). Supply them out of band
-  — see [Deployment](#deployment). The small JSON artifacts, including the class
-  map, *are* tracked so they stay in sync with the code that reads them.
-- The app looks for trained model artifacts in `models/weights/`:
-  - `rice_vgg16.keras`
-  - `rice_class_indices.json`
-  - `rice_ood_detector.pkl` (built by `build_ood_detector.py`)
-- **If those files are missing, the app still runs** using the mock classifier
-  (random predictions). This lets you exercise the UI and database layer without
-  a trained model. To get real predictions, [train the model](#training-the-model)
-  and [build the OOD detector](#building-the-ood-detector).
+- **Database.** `database/app.db` (SQLite) is created, migrated and seeded from
+  `data/disease_db.json` automatically. Settings come from environment
+  variables; copy `.env.example` to `.env` to change them locally.
+- **Model weights are not in git** (two files are over GitHub's 100 MB limit).
+  Put them in `models/weights/`, or set `WEIGHTS_BASE_URL` and run
+  `python scripts/fetch_weights.py`, which downloads and checks them against
+  `models/weights/manifest.json`.
+- **Without weights**, development mode falls back to a **demo classifier that
+  returns random diagnoses**, so you can work on the UI. Production mode
+  (`APP_ENV=production`) never does this: scans return HTTP 503 instead.
+- `ENABLED_MODELS=vgg16,mobilenetv2` loads only some models, which saves memory.
+
+**Upgrading from the old `database/phytoscan.db`:** the app now uses
+SQLAlchemy and Alembic migrations. Copy your history across once, after which
+the old file can be kept as a backup:
+
+```bash
+flask --app manage db upgrade
+flask --app manage import-legacy-db database/phytoscan.db
+```
+
+**Tests:** `python -m pytest -q tests` (no TensorFlow or weights needed).
 
 ---
 
@@ -211,7 +226,7 @@ and addressable by URL fragment (`/#home`, `/#detect`, `/#map`, `/#alerts`,
 | View | What it shows | Backed by |
 | ---- | ------------- | --------- |
 | **Home** | Scan and upload totals, most-detected diseases, five most recent scans | `/stats`, `/history` |
-| **Detect** | The upload to diagnosis flow: Grad-CAM, top-3, treatment, charts | `/analyze` |
+| **Scan** | The upload to diagnosis flow: diagnosis, treatment, Grad-CAM, top-3, charts | `/analyze` |
 | **Map** | Scans tagged with coordinates, plotted on OpenStreetMap tiles via Leaflet | `/history` |
 | **Alerts** | Scans that came back High or Critical severity, newest first, with a count badge on the nav | `/history` |
 | **Profile** | Which model is actually loaded, its training metadata, OOD configuration, and a stored-data summary | `/model-info`, `/stats` |
@@ -236,15 +251,18 @@ way. Values outside WGS84 range are discarded server-side rather than stored.
 
 ## HTTP API
 
+Every response, including errors, is JSON.
+
 | Method | Endpoint    | Description                                                        |
 | ------ | ----------- | ----------------------------------------------------------------- |
 | `GET`  | `/`         | Serves the single-page UI.                                        |
-| `POST` | `/analyze`  | Upload an image (`image` field, `multipart/form-data`), get a diagnosis with Grad-CAM overlay, top-3, and OOD check. Optional `model` field selects an architecture; optional `latitude`/`longitude` tag the scan for the Map view. |
-| `GET`  | `/history`  | Recent scans joined with upload metadata, including decoded `top3` and any opt-in coordinates. Query: `?limit=N` (max 200). |
+| `POST` | `/analyze`  | Upload an image (`image` field, `multipart/form-data`), get a diagnosis with Grad-CAM overlay, top-3, and OOD check. Optional `model` field selects an architecture; optional `latitude`/`longitude` tag the scan for the Map view. Rate-limited (default 10/minute, 100/day per IP). |
+| `GET`  | `/history`  | Recent scans with decoded `top3`. No filenames, paths or hashes; coordinates rounded to `COORD_PRECISION` places (default 2, about 1 km). Query: `?limit=N` (1–200). |
 | `GET`  | `/stats`    | Summary stats (total scans, total uploads, top diseases).         |
-| `GET`  | `/models`   | Every trained model currently loaded, for the UI's model selector. Empty when only the mock classifier is available. |
+| `GET`  | `/models`   | Every trained model currently loaded, for the UI's model selector. |
 | `GET`  | `/model-comparison` | Head-to-head benchmark results written by `benchmark_models.py`, or `available: false` if none has been run. |
-| `GET`  | `/model-info` | What is actually loaded: trained model vs mock, training metadata, OOD gate configuration. Backs the Profile view. |
+| `GET`  | `/model-info` | What is loaded: trained model vs demo, training metadata, OOD gate configuration. Backs the Profile view. |
+| `GET`  | `/healthz`  | Readiness for hosting platforms: `200` when the database answers and a model (or, in development, the demo classifier) can diagnose; `503` otherwise. Never rate-limited. |
 
 **Example — analyze an image:**
 
@@ -261,17 +279,21 @@ curl -X POST http://localhost:5000/analyze \
   food-security context, and `stats.detections`).
 
   > `stats.detections` is a **count** of how many times this instance has
-  > diagnosed each disease — not an epidemiological prevalence rate. It was
-  > previously named `prevalence` and rendered on a fixed 0–60 axis labelled
-  > "%", which made "diagnosed twice" read as "2% of fields affected". An empty
-  > scan history now yields an empty object and an empty state in the UI,
-  > rather than the random numbers the old fallback invented.
+  > diagnosed each disease — not an epidemiological prevalence rate.
+- **400** — `no_image`, `unsupported_crop`, `invalid_file_type`, or
+  `invalid_image` (the bytes are not a readable image).
+- **413** — `file_too_large` (over `MAX_UPLOAD_MB`, default 16).
 - **422** — `ood_rejected`: the image doesn't look like a rice leaf. Includes a
   `rice_score` (0–100 similarity).
-- **400** — bad request (no file, unsupported crop, invalid file type).
-- **500** — upload or classification error, or `unknown_disease_id` when the
-  model predicts a class that is missing from the disease reference table. The
-  server never substitutes another disease's record in that case.
+- **429** — `rate_limited`.
+- **500** — `upload_failed`, `classification_failed`, or `unknown_disease_id`
+  when the model predicts a class missing from the disease table. The server
+  never substitutes another disease's record.
+- **503** — `model_unavailable`: no model is loaded and the demo classifier is
+  off (always the case in production).
+
+Every non-200 response removes the uploaded file, and the upload row too if
+it was new, so rejected images leave nothing behind.
 
 ---
 
@@ -527,110 +549,95 @@ Below two models the selector hides itself — one option is not a choice.
 
 ## Deployment
 
-The development server (`python app.py`) runs with `debug=True` and is **not
-suitable for production**. For a real deployment:
+`python app.py` is for development only. Production runs the Docker image,
+which uses gunicorn, applies migrations at start, and refuses to start without
+a `SECRET_KEY` or with missing or corrupted weights.
 
-### 1. Run behind a production WSGI server
+### 1. Build and run the image
 
 ```bash
-pip install gunicorn   # Linux/macOS
-gunicorn --workers 2 --threads 4 --timeout 120 --bind 0.0.0.0:5000 app:app
+docker build -t phytoscan .
+docker run -p 8000:8000 \
+  -e SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')" \
+  -e DATABASE_URL=postgresql://user:password@host:5432/phytoscan \
+  phytoscan
 ```
 
-> On Windows, use `waitress` instead of gunicorn:
-> `pip install waitress && waitress-serve --port=5000 app:app`
+The container start runs `scripts/docker-entrypoint.sh`:
 
-Because inference is CPU/GPU-heavy and can take a second or more per request,
-keep the worker count modest and rely on threads, or scale horizontally behind a
-load balancer. The `--timeout` should comfortably exceed worst-case inference
-time.
+1. `scripts/fetch_weights.py` — verifies `models/weights/*.keras|.pkl` against
+   `manifest.json`, downloading missing files from `WEIGHTS_BASE_URL`.
+2. `flask --app manage db upgrade` — applies database migrations.
+3. `gunicorn -c gunicorn.conf.py wsgi:app` — one worker with four threads.
 
-### 2. Provide the trained artifacts
+### 2. Configuration
 
-Ensure `models/weights/` contains `rice_vgg16.keras`,
-`rice_class_indices.json`, and `rice_ood_detector.pkl` on the deployment host.
-These are typically large — ship them via your artifact store / release pipeline
-rather than committing them to git.
+Every setting is an environment variable; `.env.example` lists them all. The
+ones a host needs:
 
-### 3. Reverse proxy & TLS
+| Variable | Why |
+| --- | --- |
+| `SECRET_KEY` | Required in production. |
+| `DATABASE_URL` | Postgres for anything that must survive restarts. The default SQLite file lives inside the container and is lost on redeploy. |
+| `WEIGHTS_BASE_URL` | Where the weights are downloaded from when they are not baked into the image (an HF model repo, a GitHub release). |
+| `ENABLED_MODELS` | Each model costs memory in the worker; one or two fit a small server. |
+| `TRUSTED_PROXIES` | Number of proxies in front of the app (default 1 in production), so rate limits see visitor IPs. |
+| `RATELIMIT_STORAGE_URI` | `memory://` is per process; use Redis when running several containers. |
 
-Put nginx (or your cloud load balancer) in front to terminate TLS, serve static
-assets, and enforce upload size limits at the edge (Flask already caps at 16 MB
-via `MAX_CONTENT_LENGTH`, but enforcing it at the proxy too avoids buffering huge
-bodies).
+### 3. Why one worker
 
-### 4. Persistent storage
+Every gunicorn worker loads every enabled model. Two workers need twice the
+memory for no gain on a small server; threads handle concurrent requests in
+the single process. Scale by running more containers.
 
-- `database/phytoscan.db` must live on a **persistent volume** — on ephemeral
-  container filesystems it would be wiped on restart. The database uses SQLite in
-  WAL mode; for higher write concurrency, migrate the query helpers in
-  `database/db.py` to PostgreSQL (all access already goes through parameterized
-  queries, so the SQL is portable).
-- `static/uploads/` is used only transiently — files are deleted immediately
-  after inference — but the directory must exist and be writable (it is created
-  automatically at startup).
+### 4. HTTPS
 
-### 5. Container sketch
-
-```dockerfile
-FROM python:3.11-slim
-WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt gunicorn
-COPY . .
-EXPOSE 5000
-CMD ["gunicorn", "--workers", "2", "--threads", "4", "--timeout", "120", \
-     "--bind", "0.0.0.0:5000", "app:app"]
-```
-
-Mount `database/` and `models/weights/` as volumes so the database persists and
-the (large) model weights are supplied at runtime rather than baked into the
-image.
+Browsers only allow geolocation (the Map tab's opt-in location) over HTTPS.
+Managed hosts provide it; on your own server put nginx or Caddy in front.
 
 ---
 
 ## Security & privacy notes
 
-- **Upload validation.** Extension and size (`MAX_CONTENT_LENGTH`) are checked
-  before the file touches disk.
+- **Upload validation.** Extension and size (`MAX_CONTENT_LENGTH`) are checked,
+  then Pillow verifies the bytes are a real image before anything else runs.
 - **No trusted filenames.** A UUID4-based temp name plus `secure_filename()`
   prevents path traversal and filename collisions.
-- **Content-addressed dedup.** Every upload is SHA-256 hashed; duplicate uploads
-  reuse the existing DB record instead of storing the same image twice.
-- **Parameterized SQL only.** All database access in `database/db.py` uses bound
-  parameters — no string-built SQL anywhere.
-- **Zero-footprint storage.** Images are deleted from disk immediately after
-  inference. Only the hash and scan metadata persist — not the image itself.
-- **OOD rejection before persistence.** Rejected (non-rice) images are caught
-  before any `scans` row is written and are deleted from disk, so they never
-  pollute the scan history or linger on the server.
-- **Cleanup on every exit path.** Success, OOD rejection, and classification
-  error all route through `delete_upload_file()`, so a failed request cannot
-  leave the photo behind.
-- **No silent substitution.** If the model predicts a class the disease table
-  does not contain, `/analyze` returns HTTP 500 `unknown_disease_id` rather than
-  falling back to some other disease's name, symptoms, and treatment.
-- **Location is opt-in and coarse.** Coordinates are attached only while the
-  user has enabled location tagging, are validated against WGS84 range, and are
-  stored on the scan record alone.
+- **Content-addressed uploads.** Every upload is SHA-256 hashed; a repeated
+  image reuses its existing `uploads` row.
+- **Parameterized SQL only.** All database access goes through SQLAlchemy.
+- **Zero-footprint storage (for now).** Images are deleted from disk right after
+  inference; only the hash and scan metadata persist. Keeping photos is planned
+  together with accounts, because a stored photo needs an owner and access control.
+- **Nothing left behind on failure.** OOD rejection, a missing model and
+  classification errors all delete the file and the new upload row.
+- **No fake diagnoses in production.** The random demo classifier only runs when
+  `ALLOW_MOCK` is on, which production forbids.
+- **Public history is scrubbed.** `/history` omits filenames, paths and hashes,
+  and rounds coordinates (default 2 decimal places, about 1 km).
+- **Abuse limits.** `/analyze` is rate-limited per IP; errors are JSON.
+- **No silent substitution.** A predicted class missing from the disease table
+  returns HTTP 500 `unknown_disease_id`, never another disease's advice.
+- **Location is opt-in.** Coordinates are attached only while location tagging
+  is on and are validated against WGS84 range.
 
 ---
 
 ## Troubleshooting
 
-- **App says "mock fallback" / predictions look random.** The trained model
-  files are missing from `models/weights/`. Train the model and build the OOD
-  detector (see above), or copy the artifacts into place.
-- **Grad-CAM overlay is missing.** Grad-CAM is intentionally non-fatal: if the
-  loaded model doesn't expose the expected nested `vgg16` sub-model /
-  `block5_conv3` layer, it is skipped and classification still works. Check the
-  startup log for the reason.
-- **Every real rice image gets rejected as OOD.** Your OOD threshold is too
-  strict — rebuild with a lower `--threshold_percentile`, or delete
-  `rice_ood_detector.pkl` to disable the gate temporarily.
-- **`No disease data found in database`.** The seed step failed — confirm
-  `data/disease_db.json` exists, then delete `database/phytoscan.db` and restart
-  to re-seed.
-- **TensorFlow won't use the GPU.** Verify your CUDA/cuDNN install and that
-  `tensorflow[and-cuda]` is installed; the training script prints the number of
-  detected GPUs at startup.
+- **Predictions look random / "Demo classifier".** No trained model loaded, and
+  `ALLOW_MOCK` is on (the development default). Put the weights in
+  `models/weights/` (or run `scripts/fetch_weights.py`) and restart.
+- **Scans return 503 `model_unavailable`.** Same cause in production, where the
+  demo classifier is off. Check the startup log and `GET /healthz`.
+- **Container exits at start with "missing".** The weights are not in the image
+  and `WEIGHTS_BASE_URL` is unset or wrong.
+- **`Database tables are missing`.** Run `flask --app manage db upgrade`.
+- **Grad-CAM overlay is missing.** Grad-CAM is intentionally non-fatal: if a
+  model's target layer cannot be found it is skipped and classification still
+  works. Check the startup log for the reason.
+- **Every real rice image gets rejected as OOD.** The threshold is too strict;
+  rebuild with a lower `--threshold_percentile`, or delete the model's
+  `*_ood_detector.pkl` to disable its gate temporarily.
+- **TensorFlow won't use the GPU.** TensorFlow 2.10 needs CUDA 11.2 and cuDNN
+  8.1; in conda, `conda install -c conda-forge cudatoolkit=11.2 cudnn=8.1`.

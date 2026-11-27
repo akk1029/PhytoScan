@@ -37,6 +37,7 @@ from werkzeug.utils import secure_filename
 
 import auth
 import community
+import notes
 from config import BASE_DIR, Config
 from database.db import DBHelper, seed_reference_tables
 from database.models import Scan, db
@@ -108,6 +109,7 @@ def create_app(overrides: dict = None, load_models: bool = True) -> Flask:
     app.register_blueprint(bp)
     app.register_blueprint(auth.bp)
     app.register_blueprint(community.bp)
+    app.register_blueprint(notes.bp)
     _register_error_handlers(app)
 
     with app.app_context():
@@ -523,23 +525,8 @@ def history():
 
 
 def _viewable_scan(scan_id: int):
-    """
-    (scan, is_owner) if the signed-in person may see it, else (None, False).
-    Owners see their own scans; everyone sees shared, unhidden ones; staff
-    also see shared scans that were reported (including hidden ones), so they
-    can moderate. Nobody else ever sees a private scan, staff included.
-    """
-    s = db.session.get(Scan, scan_id)
-    if s is None:
-        return None, False
-    if s.user_id == current_user.id:
-        return s, True
-    if s.is_public:
-        return s, False
-    staff = current_user.is_admin or current_user.is_moderator
-    if staff and s.visibility == "public" and s.reports:
-        return s, False
-    return None, False
+    """(scan, is_owner) for the signed-in person; the rule lives in community.py."""
+    return community.viewable_scan(scan_id, current_user)
 
 
 @bp.route("/scans/<int:scan_id>", methods=["GET"])

@@ -7,12 +7,12 @@ Last checked against the code on **2026-11-28**.
 
 Status legend: 🔴 broken / blocks hosting · 🟠 not built · 🟡 leftover / dead weight · 🔵 undecided · ✅ resolved
 
-**Where things stand:** phases 0, 1 and 2 are built. On top of the hosting
+**Where things stand:** phases 0 to 3 are built. On top of the hosting
 foundation (config, migrations, pinned dependencies, Dockerfile, health check,
 rate limits, CI), people now have accounts with optional two-step sign-in,
 verified professional roles, a private history that keeps each scan's photo
-and heatmap, and can share scans with a community feed, a shared map, and
-reporting with moderation. Before a public deploy: run the Docker image once
+and heatmap, and can share scans with a community feed, a shared map,
+reporting with moderation, and private or public notes on scans. Before a public deploy: run the Docker image once
 (Docker Desktop's VM would not start on this machine), give kept photos a
 persistent home on the host, set up real email, and fix or hide ResNet50's
 leaky rice check.
@@ -29,8 +29,8 @@ start after phase 1.
 | **0. Foundation** | Nothing visible; makes hosting possible | ✅ built 2026-11-28 (Docker run unverified locally) |
 | **1. Accounts + private history** | Sign up and sign in, MFA, roles, see and reopen your own scans **with their photos** | ✅ built 2026-11-28 |
 | **2. Sharing + public feed** | Share per scan (with an account default); a community feed; the map shows everyone's shared scans; reports and moderation | ✅ built 2026-11-28 |
-| **3. Notes** | Notes on your own scans, private or public, and on other people's public scans | 🟠 next |
-| **4. Context-aware advice** | Weather- and location-based disease risk, treatment timing, outbreak charts, all from cited sources | 🟠 |
+| **3. Notes** | Notes on your own scans, private or public, and on other people's public scans | ✅ built 2026-11-28 |
+| **4. Context-aware advice** | Weather- and location-based disease risk, treatment timing, outbreak charts, all from cited sources | 🟠 next |
 | **5. Personalisation** | A field profile (location, variety, growth stage) shaping advice; nearby-outbreak alerts | 🟠 |
 | **Later: alert follow-up** | Mark an alert as solved (or "treated, watching"), with the date and what worked, so Alerts shows only what still needs attention | 🔵 idea, 2026-11-28 |
 
@@ -134,16 +134,49 @@ start after phase 1.
   shared scans need an account, which limits scraping.
 - 🔵 **Map clustering** once there are many shared scans in one area.
 
-### Phase 3 plan (next): notes
+### Phase 3: what was built (2026-11-28)
 
-1. `notes` table: scan, author, body, created/edited, and whether it is private
-   (only the scan's owner sees it) or public (everyone who can see the scan).
-2. Owners write notes on their own scans, private or public; anyone signed in
-   writes public notes on shared scans. Verified professionals' notes show
-   their badge, so advice from an agronomist stands out.
-3. Edit and delete your own notes; the scan owner can remove notes on their
-   scan; report a note; moderators hide notes, reusing phase 2's queue.
-4. Notes appear on the scan page, newest last, with a count on feed cards.
+- **Notes** (`notes.py`): owners write private ("Only me") or public notes on
+  their own scans; anyone with a confirmed email writes public notes on shared
+  scans; verified professionals' notes carry their badge.
+- **Edit** (author) and **delete** (author, scan owner, moderator); an
+  "edited" marker; private notes are dashed and labelled "Only you".
+- **Reporting:** one report per person per note; `AUTO_HIDE_REPORTS` hides it
+  until a moderator decides; reported notes appear in the same moderation
+  queue as scans, decided separately from the scan they sit on. A hidden note
+  stays visible to its author, marked as hidden.
+- **Feed cards** show the public note count; notes are in the data export and
+  are deleted with the account.
+- **Tests:** 58 (8 new), plus a 14-step two-person browser check of private
+  and public notes, editing, reporting rights and owner deletion.
+
+### Phase 3 follow-ups
+
+- 🟠 **Tell people when someone notes on their scan** (needs notifications;
+  combine with the "your scan was hidden" message from phase 2).
+- 🔵 **Replies or threads** under a note, if conversations grow.
+- 🔵 **"Helpful" marks** on notes, so good advice rises.
+
+### Phase 4 plan (next): context-aware advice
+
+The one area where accuracy matters most, so the order is sources first,
+code second.
+
+1. **Source tables before code.** For each disease: the weather conditions
+   that favour it, the crop stages at risk, and the cultural and chemical
+   measures, each row citing its source (IRRI Rice Knowledge Bank, FAO,
+   national agriculture departments, peer-reviewed papers). Stored as data in
+   the repo, reviewable without reading code.
+2. **Weather** from Open-Meteo (free, no API key) for the scan's location:
+   recent rain, humidity and temperature plus a 7-day forecast, cached.
+3. **Risk notes** on the scan page: "Conditions this week favour blast
+   (humidity above 90%, 25 to 28 °C)", showing the rule and its source.
+4. **Advice ordered by situation:** timing and cultural measures first;
+   chemical names only with a "check local registration" note.
+5. **Charts:** recent and forecast weather against the disease's favourable
+   range; shared outbreaks nearby (from phase 2's map data) over time.
+6. **Review:** someone with agronomy knowledge checks the tables before
+   launch. Until then the risk notes stay labelled as a preview.
 
 ---
 

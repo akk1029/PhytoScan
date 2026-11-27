@@ -79,6 +79,7 @@ class User(UserMixin, db.Model):
     uploads: Mapped[list["Upload"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     recovery_codes: Mapped[list["RecoveryCode"]] = relationship(
         back_populates="user", cascade="all, delete-orphan")
+    notes: Mapped[list["Note"]] = relationship(back_populates="author", cascade="all, delete-orphan")
 
     @property
     def role_label(self) -> str:
@@ -160,6 +161,8 @@ class Scan(db.Model):
 
     user: Mapped[User | None] = relationship(back_populates="scans")
     reports: Mapped[list["Report"]] = relationship(back_populates="scan", cascade="all, delete-orphan")
+    notes: Mapped[list["Note"]] = relationship(back_populates="scan", cascade="all, delete-orphan",
+                                               order_by="Note.created_at")
     upload: Mapped[Upload] = relationship(back_populates="scans")
 
     __table_args__ = (
@@ -182,14 +185,44 @@ REPORT_REASONS = {
 }
 
 
+class Note(db.Model):
+    """
+    A note on a scan. Private notes are seen only by the scan's owner (and
+    only the owner can write them). Public notes are seen by everyone who can
+    see the scan.
+    """
+    __tablename__ = "notes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    scan_id: Mapped[int] = mapped_column(
+        ForeignKey("scans.id", ondelete="CASCADE", name="fk_notes_scan_id_scans"),
+        nullable=False, index=True)
+    author_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE", name="fk_notes_author_id_users"),
+        nullable=False, index=True)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    visibility: Mapped[str] = mapped_column(String(16), nullable=False, default="public")
+    created_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)
+    edited_at: Mapped[datetime | None] = mapped_column()
+    hidden_at: Mapped[datetime | None] = mapped_column()
+    hidden_reason: Mapped[str | None] = mapped_column(String(255))
+
+    scan: Mapped["Scan"] = relationship(back_populates="notes")
+    author: Mapped[User] = relationship(back_populates="notes")
+    reports: Mapped[list["Report"]] = relationship(back_populates="note", cascade="all, delete-orphan")
+
+
 class Report(db.Model):
-    """Someone flagging a shared scan for a moderator to look at."""
+    """Someone flagging a shared scan, or a note on one, for a moderator.
+    `note_id` is set for a note report; `scan_id` is always the scan."""
     __tablename__ = "reports"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     scan_id: Mapped[int] = mapped_column(
         ForeignKey("scans.id", ondelete="CASCADE", name="fk_reports_scan_id_scans"),
         nullable=False, index=True)
+    note_id: Mapped[int | None] = mapped_column(
+        ForeignKey("notes.id", ondelete="CASCADE", name="fk_reports_note_id_notes"), index=True)
     reporter_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE", name="fk_reports_reporter_id_users"),
         nullable=False, index=True)
@@ -200,8 +233,11 @@ class Report(db.Model):
     resolution: Mapped[str | None] = mapped_column(String(32))     # hidden | kept
 
     scan: Mapped[Scan] = relationship(back_populates="reports")
-
-    __table_args__ = (UniqueConstraint("scan_id", "reporter_id", name="uq_reports_scan_reporter"),)
+    note: Mapped[Note | None] = relationship(back_populates="reports")
+    # One report per person per target; the NULL note_id case (a scan report)
+    # is enforced in community.py, since SQL treats NULLs as distinct.
+    __table_args__ = (UniqueConstraint("scan_id", "note_id", "reporter_id",
+                                       name="uq_reports_target_reporter"),)
 
 
 class Disease(db.Model):

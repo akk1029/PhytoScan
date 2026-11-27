@@ -597,6 +597,20 @@
   .dot.mine { background: var(--green-600); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--green-600); }
   .dot.others { background: #fff; border: 3px solid var(--ink-2); }
 
+  /* ── Notes ── */
+  .notes-list { display: grid; gap: 0.6rem; margin-bottom: 1rem; }
+  .note { padding: 0.85rem 1rem; border: 1px solid var(--border); border-radius: var(--r-md); background: #fafcfa; }
+  .note.private { background: var(--card); border-style: dashed; }
+  .note.is-hidden { opacity: 0.7; }
+  .note-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; font-size: 0.8125rem; color: var(--muted); }
+  .note-head strong { color: var(--ink); font-weight: 500; font-size: 0.875rem; }
+  .note-body { margin-top: 0.35rem; font-size: 0.9375rem; color: var(--ink-2); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .note-actions { display: flex; flex-wrap: wrap; gap: 0 0.25rem; margin: 0.25rem 0 -0.4rem -0.6rem; }
+  .note-actions .btn-text { min-height: 36px; font-size: 0.875rem; }
+  .pill-private { display: inline-flex; align-items: center; gap: 0.2rem; border-radius: 999px; padding: 0 0.45rem;
+                  background: #eef1ef; color: var(--ink-2); font-size: 0.75rem; }
+  .note-count { display: inline-flex; align-items: center; gap: 0.2rem; }
+
   /* ── Scan detail ── */
   .detail-meta { font-size: 0.9375rem; color: var(--muted); }
   .back-link { margin: 1rem 0 -0.5rem -0.6rem; }
@@ -1218,7 +1232,8 @@ function feedCard(c) {
       <div class="feed-main">
         <div class="feed-title">${escapeHtml(sentence(c.disease_name))}</div>
         <div class="feed-sub"><span class="pill-sev" style="${sevStyle(c.severity)}">${escapeHtml(sev)}</span>
-          <span>${c.confidence}%</span><span>·</span><span>${timeAgo(c.shared_at || c.scanned_at)}</span></div>
+          <span>${c.confidence}%</span><span>·</span><span>${timeAgo(c.shared_at || c.scanned_at)}</span>
+          ${c.notes_count ? `<span>·</span><span class="note-count"><i class="ph-bold ph-chat-circle" aria-hidden="true"></i>${c.notes_count}</span>` : ''}</div>
         <div class="feed-sub">${c.is_mine ? 'You' : authorLine(c.author)}</div>
       </div>
       <i class="ph-bold ph-caret-right chev" aria-hidden="true"></i>
@@ -1837,7 +1852,19 @@ async function renderModeration() {
   const el = document.getElementById('mod-panel');
   try {
     const data = await getJSON('/moderation/reports');
-    el.innerHTML = data.items.length ? data.items.map(it => `
+    el.innerHTML = data.items.length ? data.items.map(it => it.type === 'note' ? `
+      <div class="request-row">
+        <div class="note ${it.hidden ? 'is-hidden' : ''}">
+          <div class="note-head"><strong>Note by ${authorLine(it.note.author)}</strong>
+            <span>on <a href="#scan=${Number(it.scan.scan_id)}">${escapeHtml(sentence(it.scan.disease_name))}</a> · ${it.hidden ? 'hidden' : 'visible'}</span></div>
+          <div class="note-body">${escapeHtml(it.note.body)}</div>
+        </div>
+        <p>${it.reports.map(r => `• ${escapeHtml(r.reason)}${r.details ? ': ' + escapeHtml(r.details) : ''}`).join('\n')}</p>
+        <div class="btn-row-inline">
+          <button class="btn-text" onclick="moderateNote(${Number(it.note.id)}, 'keep')">Keep it up</button>
+          <button class="btn-text danger" onclick="moderateNote(${Number(it.note.id)}, 'hide')">Hide it</button>
+        </div>
+      </div>` : `
       <div class="request-row">
         <button class="feed-card" onclick="openScan(${Number(it.scan_id)})" style="box-shadow:none">
           ${it.photo_url ? `<img class="thumb" src="${it.photo_url}" alt="" loading="lazy" />` : '<div class="thumb"></div>'}
@@ -1853,6 +1880,12 @@ async function renderModeration() {
   } catch (err) {
     el.innerHTML = emptyState('Could not load reports: ' + err.message);
   }
+}
+
+async function moderateNote(noteId, action) {
+  const { res, data } = await api(`/moderation/notes/${noteId}`, { method: 'POST', json: { action } });
+  notice(res.ok ? (action === 'hide' ? 'Note hidden.' : 'Note kept; reports closed.') : (data.message || 'That did not work.'), !res.ok);
+  renderModeration();
 }
 
 async function moderate(scanId, action) {
@@ -2068,6 +2101,8 @@ async function openScan(id, push = true) {
       <div class="action-panel"><h3><i class="ph-bold ph-shield-check" aria-hidden="true"></i>Prevention</h3>
         <ul class="action-list">${(d.prevention || []).map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul></div>
     </div>
+    <h3 class="section-title">Notes</h3>
+    <div class="panel" id="sd-notes"><p class="form-note" style="margin:0">Loading notes…</p></div>
     <h3 class="section-title">${s.is_mine ? 'Your photo' : 'Photo'} and where the model looked</h3>
     <div class="panel"><div class="explain-grid">
       <div><div class="explain-img-label">${s.is_mine ? 'Your photo' : 'Photo'}</div>${img(s.photo_url, 'Leaf photo')}</div>
@@ -2091,6 +2126,117 @@ async function openScan(id, push = true) {
              <i class="ph-bold ph-flag" aria-hidden="true"></i>Report this scan</button>`}
     </div>
     <div id="report-area" style="margin-top:1rem"></div>`;
+  loadNotes(s.scan_id, s.is_mine);
+}
+
+// ── Notes ──────────────────────────────────────────
+let notesScan = null;          // { id, isMine }
+
+function noteHtml(n) {
+  const who = n.is_mine ? 'You' : authorLine(n.author);
+  const badges = [
+    n.visibility === 'private' ? '<span class="pill-private"><i class="ph-bold ph-lock-simple" aria-hidden="true"></i>Only you</span>' : '',
+    n.by_scan_owner && !n.is_mine ? '<span class="pill-private">Scan owner</span>' : '',
+    n.hidden ? '<span class="pill-private" style="background:var(--amber-tint);color:var(--amber-text)">Hidden by moderation</span>' : '',
+  ].join('');
+  const actions = [
+    n.can_edit ? `<button class="btn-text" onclick="editNote(${n.id})">Edit</button>` : '',
+    n.can_delete ? `<button class="btn-text danger" onclick="deleteNote(${n.id})">Delete</button>` : '',
+    n.can_report ? `<button class="btn-text" onclick="reportNoteForm(${n.id})">Report</button>` : '',
+  ].join('');
+  return `
+    <div class="note ${n.visibility === 'private' ? 'private' : ''} ${n.hidden ? 'is-hidden' : ''}" id="note-${n.id}">
+      <div class="note-head"><strong>${who}</strong>${badges}
+        <span>${timeAgo(n.created_at)}${n.edited_at ? ' · edited' : ''}</span></div>
+      <div class="note-body" id="note-body-${n.id}">${escapeHtml(n.body)}</div>
+      ${actions ? `<div class="note-actions">${actions}</div>` : ''}
+      <div id="note-extra-${n.id}"></div>
+    </div>`;
+}
+
+async function loadNotes(scanId, isMine) {
+  notesScan = { id: scanId, isMine };
+  const el = document.getElementById('sd-notes');
+  if (!el) return;
+  let data;
+  try { data = await getJSON(`/scans/${scanId}/notes`); }
+  catch (err) { el.innerHTML = emptyState('Could not load notes: ' + err.message); return; }
+  window._notes = Object.fromEntries(data.notes.map(n => [n.id, n]));
+  const list = data.notes.length
+    ? `<div class="notes-list">${data.notes.map(noteHtml).join('')}</div>`
+    : `<p class="form-note" style="margin:0 0 1rem">${isMine ? 'No notes yet. Keep track of what you did and what happened next.' : 'No notes yet.'}</p>`;
+  let composer = '';
+  if (data.can_write) {
+    const vis = data.can_write_private
+      ? `<label class="field"><span>Who can see it</span><div class="select-wrap"><select id="note-vis">
+           <option value="private">Only me</option><option value="public">Everyone who can see this scan</option>
+         </select></div></label>`
+      : '<p class="form-note" style="margin:0 0 0.75rem">Notes on other people\'s scans are public and show your name.</p>';
+    composer = `
+      <form onsubmit="event.preventDefault(); addNote()">
+        <label class="field"><span>Add a note</span>
+          <textarea class="input" id="note-body" maxlength="2000" placeholder="${isMine ? 'For example: sprayed copper on Monday, field 3' : 'Share what you know about this, kindly and specifically'}"></textarea></label>
+        ${vis}
+        <button class="btn btn-secondary" type="submit"><i class="ph-bold ph-chat-circle" aria-hidden="true"></i>Add note</button>
+        <p class="form-error" id="note-err" role="alert" hidden></p>
+      </form>`;
+  } else if (data.needs_confirmed_email) {
+    composer = '<p class="form-note">Confirm your email in Profile to add notes on other people\'s scans.</p>';
+  }
+  el.innerHTML = list + composer;
+}
+
+async function addNote() {
+  const vis = document.getElementById('note-vis');
+  const data = await submitJSON(`/scans/${notesScan.id}/notes`, {
+    body: document.getElementById('note-body').value,
+    visibility: vis ? vis.value : 'public' }, 'note-err');
+  if (data) loadNotes(notesScan.id, notesScan.isMine);
+}
+
+function editNote(id) {
+  const n = window._notes[id];
+  document.getElementById('note-extra-' + id).innerHTML = `
+    <form onsubmit="event.preventDefault(); saveNote(${id})" style="margin-top:0.6rem">
+      <textarea class="input" id="note-edit-${id}" maxlength="2000">${escapeHtml(n.body)}</textarea>
+      <div class="btn-row-inline"><button class="btn-text" type="submit">Save</button>
+        <button class="btn-text" type="button" onclick="document.getElementById('note-extra-${id}').innerHTML=''">Cancel</button></div>
+      <p class="form-error" id="note-edit-err-${id}" role="alert" hidden></p>
+    </form>`;
+  document.getElementById('note-edit-' + id).focus();
+}
+
+async function saveNote(id) {
+  const data = await submitJSON(`/notes/${id}`, { body: document.getElementById('note-edit-' + id).value },
+                                'note-edit-err-' + id, 'PATCH');
+  if (data) loadNotes(notesScan.id, notesScan.isMine);
+}
+
+async function deleteNote(id) {
+  if (!confirm('Delete this note?')) return;
+  const { res, data } = await api(`/notes/${id}`, { method: 'DELETE' });
+  if (!res.ok) { notice(data.message || 'Could not delete it.', true); return; }
+  loadNotes(notesScan.id, notesScan.isMine);
+}
+
+async function reportNoteForm(id) {
+  if (!REPORT_REASONS) REPORT_REASONS = (await getJSON('/report-reasons')).reasons;
+  const opts = Object.entries(REPORT_REASONS).filter(([k]) => k !== 'not_rice' && k !== 'wrong_diagnosis')
+    .map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`).join('');
+  document.getElementById('note-extra-' + id).innerHTML = `
+    <form onsubmit="event.preventDefault(); sendNoteReport(${id})" style="margin-top:0.6rem">
+      <div class="select-wrap"><select id="note-report-${id}">${opts}</select></div>
+      <div class="btn-row-inline"><button class="btn-text" type="submit">Send report</button>
+        <button class="btn-text" type="button" onclick="document.getElementById('note-extra-${id}').innerHTML=''">Cancel</button></div>
+      <p class="form-error" id="note-report-err-${id}" role="alert" hidden></p>
+    </form>`;
+}
+
+async function sendNoteReport(id) {
+  const data = await submitJSON(`/notes/${id}/report`, { reason: document.getElementById('note-report-' + id).value },
+                                'note-report-err-' + id);
+  if (data) document.getElementById('note-extra-' + id).innerHTML =
+    `<p class="form-ok">${data.already_reported ? 'You already reported this note.' : 'Thanks. A moderator will look at it.'}</p>`;
 }
 
 async function deleteScan(id) {

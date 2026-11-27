@@ -442,7 +442,13 @@ def export_data():
             "top3": json.loads(s.top3_json or "[]"),
             "latitude": s.latitude, "longitude": s.longitude,
             "original_filename": s.upload.original_name if s.upload else None,
+            "visibility": s.visibility,
         } for s in scans],
+        "notes": [{
+            "note_id": n.id, "scan_id": n.scan_id, "body": n.body, "visibility": n.visibility,
+            "created_at": n.created_at.strftime("%Y-%m-%d %H:%M:%S"),
+            "edited_at": n.edited_at.strftime("%Y-%m-%d %H:%M:%S") if n.edited_at else None,
+        } for n in u.notes],
     }
     buf = io.BytesIO(json.dumps(payload, indent=2).encode("utf-8"))
     return send_file(buf, mimetype="application/json", as_attachment=True,

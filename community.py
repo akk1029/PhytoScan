@@ -42,6 +42,26 @@ def _ts(dt):
     return dt.strftime("%Y-%m-%d %H:%M:%S") if dt else None
 
 
+def viewable_scan(scan_id: int, user):
+    """
+    (scan, is_owner) if `user` may see the scan, else (None, False).
+    Owners see their own scans; everyone sees shared, unhidden ones; staff
+    also see shared scans that were reported (including hidden ones), so they
+    can moderate. Nobody else ever sees a private scan, staff included.
+    """
+    s = db.session.get(Scan, scan_id)
+    if s is None:
+        return None, False
+    if s.user_id == user.id:
+        return s, True
+    if s.is_public:
+        return s, False
+    staff = user.is_admin or user.is_moderator
+    if staff and s.visibility == "public" and s.reports:
+        return s, False
+    return None, False
+
+
 def author_json(u: User) -> dict:
     if u is None:
         return {"display_name": "Former member", "role_label": None, "verified": False}
@@ -50,7 +70,7 @@ def author_json(u: User) -> dict:
             "verified": u.is_verified_professional}
 
 
-def card_json(s: Scan, viewer_id: int) -> dict:
+def card_json(s: Scan, viewer_id: int, notes_count: int = 0) -> dict:
     """One shared scan as anyone may see it."""
     mine = s.user_id == viewer_id
     return {
@@ -66,6 +86,7 @@ def card_json(s: Scan, viewer_id: int) -> dict:
         "latitude": s.latitude if mine else _round(s.latitude),
         "longitude": s.longitude if mine else _round(s.longitude),
         "photo_url": f"/scans/{s.id}/photo" if s.upload and s.upload.photo_key else None,
+        "notes_count": notes_count,
     }
 
 
@@ -135,8 +156,10 @@ def feed():
         if anchor is not None and anchor.shared_at is not None:
             q = q.where((Scan.shared_at < anchor.shared_at) |
                         ((Scan.shared_at == anchor.shared_at) & (Scan.id < anchor.id)))
-    rows = list(db.session.scalars(q.limit(limit + 1)))
-    items = [card_json(s, current_user.id) for s in rows[:limit]]
+    rows = list(db.session.scalars(q.limit(limit + 1)))[:limit + 1]
+    from notes import public_note_counts
+    counts = public_note_counts([s.id for s in rows[:limit]])
+    items = [card_json(s, current_user.id, counts.get(s.id, 0)) for s in rows[:limit]]
     return jsonify({"items": items, "has_more": len(rows) > limit})
 
 
@@ -178,14 +201,14 @@ def report_scan(scan_id: int):
     if reason not in REPORT_REASONS:
         return _err("invalid_reason", "Choose one of the listed reasons.")
     exists = db.session.scalar(select(Report).where(
-        Report.scan_id == s.id, Report.reporter_id == current_user.id))
+        Report.scan_id == s.id, Report.note_id.is_(None), Report.reporter_id == current_user.id))
     if exists:
         return jsonify({"ok": True, "already_reported": True})
     db.session.add(Report(scan_id=s.id, reporter_id=current_user.id, reason=reason,
                           details=str(d.get("details", "")).strip()[:1000] or None))
     db.session.flush()
     open_reports = db.session.scalar(select(func.count()).select_from(Report).where(
-        Report.scan_id == s.id, Report.resolved_at.is_(None)))
+        Report.scan_id == s.id, Report.note_id.is_(None), Report.resolved_at.is_(None)))
     if open_reports >= current_app.config["AUTO_HIDE_REPORTS"]:
         s.hidden_at = utcnow()
         s.hidden_reason = "Hidden after several reports, waiting for a moderator."
@@ -205,18 +228,27 @@ def moderation_queue():
     denied = _staff_only()
     if denied:
         return denied
-    scans = db.session.scalars(
-        select(Scan).join(Report).where(Report.resolved_at.is_(None))
-        .group_by(Scan.id).order_by(func.min(Report.created_at)))
+    from notes import note_json
+    open_reports = db.session.scalars(
+        select(Report).where(Report.resolved_at.is_(None)).order_by(Report.created_at))
+    groups = {}                                   # (scan_id, note_id) -> [reports], oldest first
+    for r in open_reports:
+        groups.setdefault((r.scan_id, r.note_id), []).append(r)
     out = []
-    for s in scans:
-        open_r = [r for r in s.reports if r.resolved_at is None]
-        out.append({
-            **card_json(s, current_user.id),
-            "hidden": s.hidden_at is not None,
+    for (scan_id, note_id), reports in groups.items():
+        s = reports[0].scan
+        item = {
+            "type": "note" if note_id else "scan",
+            "scan": card_json(s, current_user.id),
+            "hidden": (reports[0].note.hidden_at if note_id else s.hidden_at) is not None,
             "reports": [{"reason": REPORT_REASONS.get(r.reason, r.reason),
-                         "details": r.details, "created_at": _ts(r.created_at)} for r in open_r],
-        })
+                         "details": r.details, "created_at": _ts(r.created_at)} for r in reports],
+        }
+        if note_id:
+            item["note"] = note_json(reports[0].note, current_user)
+        # Kept for clients that read the scan card fields at the top level.
+        item.update({k: v for k, v in item["scan"].items() if k not in item})
+        out.append(item)
     return jsonify({"items": out})
 
 
@@ -240,7 +272,7 @@ def moderate_scan(scan_id: int):
     else:
         return _err("invalid_action", "Action must be hide or keep.")
     for r in s.reports:
-        if r.resolved_at is None:
+        if r.resolved_at is None and r.note_id is None:      # note reports are decided separately
             r.resolved_at, r.resolution = utcnow(), resolution
     db.session.commit()
     return jsonify({"ok": True, "hidden": s.hidden_at is not None})

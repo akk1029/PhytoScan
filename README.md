@@ -137,6 +137,7 @@ PhytoScan/
 ├── app.py                     # Flask app factory, scan routes, upload handling
 ├── auth.py                    # Accounts: sign-in, MFA, email links, roles, export, deletion
 ├── community.py               # Sharing, community feed, shared map, reports, moderation
+├── notes.py                   # Notes on scans: private or public, edit, delete, report
 ├── extensions.py              # Flask extensions (database migrations, limits, CSRF, sessions)
 ├── storage.py                 # Where kept photos and heatmaps live (PHOTO_DIR)
 ├── mailer.py                  # Account emails: console in development, SMTP when hosted
@@ -304,6 +305,19 @@ person who made it, and stays private unless they share it.
   scans that were reported, but never private ones.
   `flask --app manage make-moderator EMAIL` adds a moderator.
 
+### Notes
+
+- **On your own scans** write private notes (only you see them; useful for
+  what you sprayed and when) or public ones.
+- **On someone else's shared scan** anyone signed in with a confirmed email
+  can add a public note under their name; verified professionals' notes show
+  their badge.
+- Authors edit and delete their notes; a scan's owner can remove notes on
+  their scan; anyone can report a note. Note reports join the same moderation
+  queue and auto-hide the same way as scans.
+- Feed cards show how many public notes a scan has. Your notes are included in
+  *Download my data* and removed with your account.
+
 ## HTTP API
 
 Every response, including errors, is JSON.
@@ -325,6 +339,9 @@ Every response, including errors, is JSON.
 | `POST` | `/scans/<id>/report` | **Signed in, not the owner.** `{"reason", "details"}`; reasons from `/report-reasons`. |
 | `GET/POST` | `/moderation/reports`, `/moderation/scans/<id>` | **Moderators and admins.** The report queue; `{"action": "hide" or "keep"}`. |
 | `PATCH` | `/account/preferences` | `{"default_visibility": ...}` for new scans. |
+| `GET/POST` | `/scans/<id>/notes` | **Anyone who can see the scan.** The notes you may see; `POST {"body", "visibility"}` adds one. |
+| `PATCH/DELETE` | `/notes/<id>` | Edit (author) or delete (author, scan owner, moderator). |
+| `POST` | `/notes/<id>/report`, `/moderation/notes/<id>` | Report a public note; moderators `{"action": "hide" or "keep"}`. |
 | `GET`  | `/models`   | Every trained model currently loaded, for the UI's model selector. |
 | `GET`  | `/model-comparison` | Head-to-head benchmark results written by `benchmark_models.py`, or `available: false` if none has been run. |
 | `GET`  | `/model-info` | What is loaded: trained model vs demo, training metadata, OOD gate configuration. Backs the Profile view. |

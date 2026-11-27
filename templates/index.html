@@ -47,6 +47,7 @@
     --r-md: 10px;   /* panels inside cards, images */
     --r-sm: 8px;    /* controls, buttons */
     --btn-h: 48px;
+    --nav-h: 64px;
 
     --shadow-sm: 0 1px 2px rgba(20,50,30,0.05), 0 1px 3px rgba(20,50,30,0.04);
     --shadow-md: 0 8px 28px rgba(20,50,30,0.12);
@@ -74,6 +75,8 @@
     min-height: 100vh;
     background: var(--page);
     box-shadow: 0 0 60px rgba(20,50,30,0.08);
+    /* Room for the fixed bottom nav, so the last content never hides under it */
+    padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 1.5rem);
   }
 
   /* ── Header ── */
@@ -388,12 +391,15 @@
   .ood-tips li::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--green-500); margin-top: 0.55em; flex-shrink: 0; }
 
   /* ── Bottom nav: Scan is the raised centre tab ── */
+  /* Fixed to the bottom of the screen on every view, however short the page,
+     and as wide as the app column on large screens. */
   .bottom-nav {
-    position: sticky; bottom: 0; z-index: 50;
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); z-index: 50;
+    width: 100%; max-width: 640px; min-height: var(--nav-h);
     display: grid; grid-template-columns: repeat(5, 1fr); align-items: end;
     padding: 0.35rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom));
     background: #fff; border-top: 1px solid var(--border);
-    margin-top: 1.5rem;
+    box-shadow: 0 -4px 16px rgba(20,50,30,0.05);
   }
   .nav-item {
     position: relative; min-height: 52px;
@@ -493,9 +499,6 @@
   .cmp-warn { margin-top: 0.75rem; padding: 0.75rem 0.9rem; border-radius: var(--r-md); background: var(--amber-tint); color: var(--amber-text); font-size: 0.875rem; line-height: 1.5; }
 
   /* ── Footer ── */
-  footer { padding: 1.5rem 1.25rem 0.5rem; text-align: center; }
-  footer p { font-size: 0.8125rem; color: var(--muted); line-height: 1.6; }
-
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
@@ -846,10 +849,6 @@
   </section>
 
 </main>
-
-<footer>
-  <p>PhytoScan is a demonstration tool. Ask a local agronomist before treating a field.</p>
-</footer>
 
 <nav class="bottom-nav" aria-label="Main">
   <button class="nav-item" data-view="home"><span class="nav-ico"><i class="ph-bold ph-house" aria-hidden="true"></i></span>Home</button>

@@ -88,6 +88,7 @@ def user_json(u: User) -> dict:
         "is_admin": u.is_admin,
         "is_moderator": u.is_moderator,
         "mfa_enabled": u.mfa_enabled,
+        "default_visibility": u.default_visibility,
         "created_at": u.created_at.strftime("%Y-%m-%d %H:%M:%S") if u.created_at else None,
     }
 

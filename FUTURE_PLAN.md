@@ -7,11 +7,12 @@ Last checked against the code on **2026-11-28**.
 
 Status legend: 🔴 broken / blocks hosting · 🟠 not built · 🟡 leftover / dead weight · 🔵 undecided · ✅ resolved
 
-**Where things stand:** phases 0 and 1 are built. On top of the hosting
+**Where things stand:** phases 0, 1 and 2 are built. On top of the hosting
 foundation (config, migrations, pinned dependencies, Dockerfile, health check,
 rate limits, CI), people now have accounts with optional two-step sign-in,
-verified professional roles, and a private history that keeps each scan's
-photo and heatmap. Before a public deploy: run the Docker image once
+verified professional roles, a private history that keeps each scan's photo
+and heatmap, and can share scans with a community feed, a shared map, and
+reporting with moderation. Before a public deploy: run the Docker image once
 (Docker Desktop's VM would not start on this machine), give kept photos a
 persistent home on the host, set up real email, and fix or hide ResNet50's
 leaky rice check.
@@ -27,8 +28,8 @@ start after phase 1.
 | --- | --- | --- |
 | **0. Foundation** | Nothing visible; makes hosting possible | ✅ built 2026-11-28 (Docker run unverified locally) |
 | **1. Accounts + private history** | Sign up and sign in, MFA, roles, see and reopen your own scans **with their photos** | ✅ built 2026-11-28 |
-| **2. Sharing + public feed** | Share per scan (with an account default); a public feed; the map shows shared scans only | 🟠 next |
-| **3. Notes** | Notes on your own scans, private or public, and on other people's public scans | 🟠 |
+| **2. Sharing + public feed** | Share per scan (with an account default); a community feed; the map shows everyone's shared scans; reports and moderation | ✅ built 2026-11-28 |
+| **3. Notes** | Notes on your own scans, private or public, and on other people's public scans | 🟠 next |
 | **4. Context-aware advice** | Weather- and location-based disease risk, treatment timing, outbreak charts, all from cited sources | 🟠 |
 | **5. Personalisation** | A field profile (location, variety, growth stage) shaping advice; nearby-outbreak alerts | 🟠 |
 | **Later: alert follow-up** | Mark an alert as solved (or "treated, watching"), with the date and what worked, so Alerts shows only what still needs attention | 🔵 idea, 2026-11-28 |
@@ -102,17 +103,47 @@ start after phase 1.
 - 🔵 **Should unconfirmed accounts be limited?** Today they can scan; phase 2
   should require a confirmed email to share publicly.
 
-### Phase 2 plan (next)
+### Phase 2: what was built (2026-11-28)
 
-1. `scans.visibility` (private / public) with an account-wide default and a
-   per-scan switch; sharing needs a confirmed email.
-2. Public feed of shared scans with photo, diagnosis, the author's name and
-   verified role badge.
-3. The map shows shared scans from everyone (coordinates rounded to
-   `COORD_PRECISION`) plus your own at full precision.
-4. Public scan pages; photos of shared scans served to everyone, private ones
-   still owner-only.
-5. Report a post; moderators can hide it (ground work for phase 3 notes).
+- **Sharing** (`community.py`): a per-scan switch on the result and the scan's
+  page, and an account default in Profile. Sharing needs a confirmed email.
+- **What others see:** photo, heatmap, diagnosis and advice, the author's name
+  and verified badge, and a location rounded to about 1 km. Never the exact
+  location, email or filename.
+- **Photo metadata stripped** on save (EXIF, including the GPS position phones
+  add), with the orientation applied so pictures stay upright.
+- **Community feed** (Home → Community) with paging, and a **shared map**: your
+  scans as solid markers, others' as ringed markers, with a legend.
+- **Reports and moderation:** one report per person per scan with a reason;
+  3 reports (`AUTO_HIDE_REPORTS`) hide a post until a moderator keeps or hides
+  it; moderators see reported shared posts but never private scans.
+  `flask --app manage make-moderator EMAIL`.
+- **Tests:** 50 (10 new), plus a 15-step two-person browser check: A confirms
+  the email by the real link, scans with a location and shares; B sees it in
+  the feed, opens it, sees only the rounded location, reports it and finds it
+  on the map.
+- **Bug found and fixed:** running migrations at startup let Alembic reset the
+  app's logging, which hid the development-mode emails (so nobody could
+  confirm an email locally) and the app's own error logs.
+
+### Phase 2 follow-ups
+
+- 🟠 **Tell the owner when a moderator hides their scan** (needs notifications).
+- 🟠 **Blocking or muting** another person.
+- 🔵 **Should shared scans be visible without signing in?** Today the feed and
+  shared scans need an account, which limits scraping.
+- 🔵 **Map clustering** once there are many shared scans in one area.
+
+### Phase 3 plan (next): notes
+
+1. `notes` table: scan, author, body, created/edited, and whether it is private
+   (only the scan's owner sees it) or public (everyone who can see the scan).
+2. Owners write notes on their own scans, private or public; anyone signed in
+   writes public notes on shared scans. Verified professionals' notes show
+   their badge, so advice from an agronomist stands out.
+3. Edit and delete your own notes; the scan owner can remove notes on their
+   scan; report a note; moderators hide notes, reusing phase 2's queue.
+4. Notes appear on the scan page, newest last, with a count on feed cards.
 
 ---
 

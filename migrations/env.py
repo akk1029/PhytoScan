@@ -11,7 +11,12 @@ config = context.config
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
-fileConfig(config.config_file_name)
+# Only set up logging when nothing else has. Inside the app (AUTO_MIGRATE, or
+# `flask db` after create_app) logging is already configured, and fileConfig
+# would disable the app's own loggers and drop the root level to WARN, which
+# silently swallowed the console-backend emails and the app's error logs.
+if not logging.getLogger().handlers:
+    fileConfig(config.config_file_name)
 logger = logging.getLogger('alembic.env')
 
 

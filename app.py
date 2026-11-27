@@ -27,7 +27,7 @@ from flask import (Blueprint, Flask, current_app, jsonify, render_template, requ
 from flask_login import current_user, login_required
 from flask_migrate import upgrade as migrate_upgrade
 from flask_wtf.csrf import CSRFError
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import event, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import OperationalError, ProgrammingError
@@ -36,9 +36,10 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 
 import auth
+import community
 from config import BASE_DIR, Config
 from database.db import DBHelper, seed_reference_tables
-from database.models import db
+from database.models import Scan, db
 from extensions import csrf, limiter, login_manager, migrate
 from models.model_loader import (
     DEFAULT_MODEL, MODEL_SPECS, OODRejection, available_models, get_classifier,
@@ -106,6 +107,7 @@ def create_app(overrides: dict = None, load_models: bool = True) -> Flask:
     login_manager.init_app(app)
     app.register_blueprint(bp)
     app.register_blueprint(auth.bp)
+    app.register_blueprint(community.bp)
     _register_error_handlers(app)
 
     with app.app_context():
@@ -211,6 +213,26 @@ def save_temp_upload(file) -> str:
     return tmp_path
 
 
+def strip_metadata(path: str) -> None:
+    """
+    Re-save the image without its metadata. Phone photos often carry the
+    exact GPS position they were taken at in their EXIF data, which would
+    leak through a shared scan even though shared locations are rounded.
+    The EXIF orientation is applied first, so the picture still shows upright.
+    """
+    with Image.open(path) as im:
+        fmt = im.format
+        im.load()
+        clean = ImageOps.exif_transpose(im)
+    if fmt == "JPEG":
+        clean = clean.convert("RGB")
+        clean.save(path, format="JPEG", quality=92, optimize=True)
+    elif fmt == "WEBP":
+        clean.save(path, format="WEBP", quality=92)
+    else:
+        clean.save(path, format=fmt or "PNG")
+
+
 def keep_photo(tmp_path: str, original_name: str, user_id: int) -> int:
     """
     Move an analysed photo into storage under its owner and return the
@@ -226,6 +248,7 @@ def keep_photo(tmp_path: str, original_name: str, user_id: int) -> int:
         delete_upload_file(tmp_path)
         return existing.id
 
+    strip_metadata(tmp_path)
     size_kb = round(os.path.getsize(tmp_path) / 1024, 2)
     key = store.new_key(user_id, ext)
     store.put_file(key, tmp_path)
@@ -451,9 +474,19 @@ def analyze():
         return jsonify({"error": "storage_failed", "message": "The photo could not be saved."}), 500
 
     latitude, longitude = parse_coords(request.form)
+    # Shared if the person asked (or set that as their default) and has a
+    # confirmed email; otherwise private, with a note saying why.
+    wanted = (request.form.get("visibility") or current_user.default_visibility or "private").strip()
+    visibility, share_note = "private", None
+    if wanted == "public":
+        if current_user.email_verified_at is not None:
+            visibility = "public"
+        else:
+            share_note = "Saved as private: confirm your email to share scans."
     scan_id = DBHelper.save_scan(upload_id, "rice", result, disease_info,
                                  latitude=latitude, longitude=longitude,
-                                 user_id=current_user.id, heatmap_key=heatmap_key)
+                                 user_id=current_user.id, heatmap_key=heatmap_key,
+                                 visibility=visibility)
 
     return jsonify({
         "scan_id": scan_id,
@@ -467,6 +500,8 @@ def analyze():
         "gradcam_overlay": result.get("gradcam_overlay"),
         "photo_url": f"/scans/{scan_id}/photo",
         "heatmap_url": f"/scans/{scan_id}/heatmap" if heatmap_key else None,
+        "visibility": visibility,
+        "share_note": share_note,
         **_context(current_user.id),
     })
 
@@ -487,11 +522,31 @@ def history():
     return jsonify({"scans": scans, "count": len(scans)})
 
 
+def _viewable_scan(scan_id: int):
+    """
+    (scan, is_owner) if the signed-in person may see it, else (None, False).
+    Owners see their own scans; everyone sees shared, unhidden ones; staff
+    also see shared scans that were reported (including hidden ones), so they
+    can moderate. Nobody else ever sees a private scan, staff included.
+    """
+    s = db.session.get(Scan, scan_id)
+    if s is None:
+        return None, False
+    if s.user_id == current_user.id:
+        return s, True
+    if s.is_public:
+        return s, False
+    staff = current_user.is_admin or current_user.is_moderator
+    if staff and s.visibility == "public" and s.reports:
+        return s, False
+    return None, False
+
+
 @bp.route("/scans/<int:scan_id>", methods=["GET"])
 @login_required
 def scan_detail(scan_id: int):
     """Replay a stored result: diagnosis, advice, photo and heatmap."""
-    s = DBHelper.get_owned_scan(scan_id, current_user.id)
+    s, owner = _viewable_scan(scan_id)
     if s is None:
         return jsonify({"error": "not_found", "message": "That scan does not exist."}), 404
     info = DBHelper.get_disease_info(s.crop, s.disease_id) or {
@@ -499,12 +554,19 @@ def scan_detail(scan_id: int):
         "symptoms": "", "treatment": [], "prevention": [], "color": "#95a5a6"}
     has_photo = bool(s.upload and s.upload.photo_key and get_storage().path_for(s.upload.photo_key))
     has_heatmap = bool(s.heatmap_key and get_storage().path_for(s.heatmap_key))
+    places = current_app.config["COORD_PRECISION"]
     return jsonify({
         "scan_id": s.id,
         "crop": s.crop,
         "scanned_at": s.scanned_at.strftime("%Y-%m-%d %H:%M:%S"),
-        "latitude": s.latitude,
-        "longitude": s.longitude,
+        "is_mine": owner,
+        "visibility": s.visibility,
+        "hidden": s.hidden_at is not None,
+        "hidden_reason": s.hidden_reason if owner or not s.is_public else None,
+        "author": community.author_json(s.user),
+        # Someone else's scan only ever shows the rounded location.
+        "latitude": s.latitude if owner or s.latitude is None else round(s.latitude, places),
+        "longitude": s.longitude if owner or s.longitude is None else round(s.longitude, places),
         "disease": _disease_block(info, s.confidence, s.affected_area,
                                   json.loads(s.top3_json or "[]")),
         "model_source": s.model_source,
@@ -538,7 +600,7 @@ def _send_stored(key, mimetype):
 @bp.route("/scans/<int:scan_id>/photo")
 @login_required
 def scan_photo(scan_id: int):
-    s = DBHelper.get_owned_scan(scan_id, current_user.id)
+    s, _ = _viewable_scan(scan_id)
     if s is None or s.upload is None:
         return jsonify({"error": "not_found", "message": "That scan does not exist."}), 404
     return _send_stored(s.upload.photo_key, s.upload.mime_type)
@@ -547,7 +609,7 @@ def scan_photo(scan_id: int):
 @bp.route("/scans/<int:scan_id>/heatmap")
 @login_required
 def scan_heatmap(scan_id: int):
-    s = DBHelper.get_owned_scan(scan_id, current_user.id)
+    s, _ = _viewable_scan(scan_id)
     if s is None:
         return jsonify({"error": "not_found", "message": "That scan does not exist."}), 404
     return _send_stored(s.heatmap_key, "image/png")

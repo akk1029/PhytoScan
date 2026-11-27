@@ -22,7 +22,7 @@ from typing import Optional
 
 from sqlalchemy import func, select
 
-from database.models import Disease, FoodSecurity, Scan, Upload, db
+from database.models import Disease, FoodSecurity, Scan, Upload, db, utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -144,10 +144,13 @@ class DBHelper:
     @staticmethod
     def save_scan(upload_id: int, crop: str, result: dict, disease_info: dict,
                   latitude: Optional[float] = None, longitude: Optional[float] = None,
-                  user_id: Optional[int] = None, heatmap_key: Optional[str] = None) -> int:
+                  user_id: Optional[int] = None, heatmap_key: Optional[str] = None,
+                  visibility: str = "private") -> int:
         """Persist a classification result. Returns the new scan id."""
         ood = result.get("ood") or {}
         s = Scan(
+            visibility=visibility,
+            shared_at=utcnow() if visibility == "public" else None,
             user_id=user_id,
             heatmap_key=heatmap_key,
             rice_score=ood.get("rice_score"),
@@ -196,6 +199,8 @@ class DBHelper:
             "longitude": _round(s.longitude, coord_precision),
             "scanned_at": _ts(s.scanned_at),
             "has_photo": bool(s.upload and s.upload.photo_key),
+            "visibility": s.visibility,
+            "hidden": s.hidden_at is not None,
         } for s in db.session.scalars(q)]
 
     @staticmethod

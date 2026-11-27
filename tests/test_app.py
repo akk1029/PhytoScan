@@ -45,7 +45,9 @@ def test_scan_saves_result_and_keeps_photo(client, leaf_png, app):
     assert body["model_source"] == "mock" and body["disease"]["name"]
     photo = client.get(body["photo_url"])
     assert photo.status_code == 200
-    assert photo.data == leaf_png
+    # Re-saved without metadata, so compare pixels rather than bytes.
+    from PIL import Image
+    assert Image.open(io.BytesIO(photo.data)).tobytes() == Image.open(io.BytesIO(leaf_png)).tobytes()
     assert photo.headers["Cache-Control"] == "private, no-store"
     # The kept file lives under PHOTO_DIR, never under the public static folder.
     assert not [f for f in os.listdir(app.config["UPLOAD_FOLDER"]) if f.startswith("tmp_")]

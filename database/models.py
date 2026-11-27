@@ -71,6 +71,9 @@ class User(UserMixin, db.Model):
 
     created_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)
     last_login_at: Mapped[datetime | None] = mapped_column()
+    # "private" or "public": what new scans start as. Sharing needs a confirmed email.
+    default_visibility: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="private", server_default="private")
 
     scans: Mapped[list["Scan"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     uploads: Mapped[list["Upload"]] = relationship(back_populates="user", cascade="all, delete-orphan")
@@ -147,10 +150,58 @@ class Scan(db.Model):
     heatmap_key: Mapped[str | None] = mapped_column(String(255))   # Grad-CAM PNG in storage
     rice_score: Mapped[float | None] = mapped_column(Float)          # OOD similarity 0-100
 
+    # Sharing. A public scan appears in the community feed and on everyone's
+    # map (at a rounded location). Moderators can hide it.
+    visibility: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="private", server_default="private")
+    shared_at: Mapped[datetime | None] = mapped_column()
+    hidden_at: Mapped[datetime | None] = mapped_column()
+    hidden_reason: Mapped[str | None] = mapped_column(String(255))
+
     user: Mapped[User | None] = relationship(back_populates="scans")
+    reports: Mapped[list["Report"]] = relationship(back_populates="scan", cascade="all, delete-orphan")
     upload: Mapped[Upload] = relationship(back_populates="scans")
 
-    __table_args__ = (Index("idx_scans_location", "latitude", "longitude"),)
+    __table_args__ = (
+        Index("idx_scans_location", "latitude", "longitude"),
+        Index("idx_scans_feed", "visibility", "shared_at"),
+    )
+
+    @property
+    def is_public(self) -> bool:
+        return self.visibility == "public" and self.hidden_at is None
+
+
+REPORT_REASONS = {
+    "not_rice": "Not a rice leaf",
+    "wrong_diagnosis": "Diagnosis looks wrong",
+    "personal_info": "Shows personal information",
+    "offensive": "Offensive or inappropriate",
+    "spam": "Spam",
+    "other": "Something else",
+}
+
+
+class Report(db.Model):
+    """Someone flagging a shared scan for a moderator to look at."""
+    __tablename__ = "reports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    scan_id: Mapped[int] = mapped_column(
+        ForeignKey("scans.id", ondelete="CASCADE", name="fk_reports_scan_id_scans"),
+        nullable=False, index=True)
+    reporter_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE", name="fk_reports_reporter_id_users"),
+        nullable=False, index=True)
+    reason: Mapped[str] = mapped_column(String(32), nullable=False)
+    details: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)
+    resolved_at: Mapped[datetime | None] = mapped_column()
+    resolution: Mapped[str | None] = mapped_column(String(32))     # hidden | kept
+
+    scan: Mapped[Scan] = relationship(back_populates="reports")
+
+    __table_args__ = (UniqueConstraint("scan_id", "reporter_id", name="uq_reports_scan_reporter"),)
 
 
 class Disease(db.Model):

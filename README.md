@@ -22,6 +22,7 @@ image on disk after the diagnosis is produced.
 - [Quick start (running the app)](#quick-start-running-the-app)
 - [App navigation](#app-navigation)
 - [Accounts](#accounts)
+- [Sharing and the community](#sharing-and-the-community)
 - [HTTP API](#http-api)
 - [Training the model](#training-the-model)
 - [Comparing architectures](#comparing-architectures)
@@ -135,6 +136,7 @@ at inference time.
 PhytoScan/
 ├── app.py                     # Flask app factory, scan routes, upload handling
 ├── auth.py                    # Accounts: sign-in, MFA, email links, roles, export, deletion
+├── community.py               # Sharing, community feed, shared map, reports, moderation
 ├── extensions.py              # Flask extensions (database migrations, limits, CSRF, sessions)
 ├── storage.py                 # Where kept photos and heatmaps live (PHOTO_DIR)
 ├── mailer.py                  # Account emails: console in development, SMTP when hosted
@@ -258,7 +260,7 @@ way. Values outside WGS84 range are discarded server-side rather than stored.
 ## Accounts
 
 Scanning needs an account; every scan, photo and heatmap belongs to the
-person who made it and only they can see it (sharing arrives in phase 2).
+person who made it, and stays private unless they share it.
 
 - **Sign-up and sign-in** with email and password (at least 10 characters).
   "Keep me signed in" lasts 30 days. Sign-in attempts are rate-limited, and a
@@ -281,6 +283,27 @@ person who made it and only they can see it (sharing arrives in phase 2).
 - **CSRF protection** on every change request (the page sends the token in an
   `X-CSRFToken` header).
 
+## Sharing and the community
+
+- **Private by default.** A scan is shared only when its owner flips
+  *Share with the community* on the result or the scan's page, or sets
+  *Share my new scans by default* in Profile. Sharing needs a confirmed email.
+- **What others see:** the photo and heatmap, the diagnosis and advice, the
+  author's display name and verified role badge, and a location rounded to
+  `COORD_PRECISION` places (about 1 km). Never the exact location, the email
+  address or the filename.
+- **Photo metadata is stripped** when a photo is kept, so the GPS position a
+  phone writes into a picture can't leak through a shared scan.
+- **Home → Community** lists shared scans, newest first. **Map** shows your
+  located scans (solid markers, exact) and everyone else's shared ones
+  (ringed markers, rounded).
+- **Reports and moderation.** Anyone signed in can report a shared scan once.
+  After `AUTO_HIDE_REPORTS` reports (default 3) from different people it is
+  hidden until a moderator decides. Moderators and admins review reports in
+  Profile → *Reported scans* and keep or hide each post. They can see shared
+  scans that were reported, but never private ones.
+  `flask --app manage make-moderator EMAIL` adds a moderator.
+
 ## HTTP API
 
 Every response, including errors, is JSON.
@@ -290,12 +313,18 @@ Every response, including errors, is JSON.
 | `GET`  | `/`         | Serves the single-page UI.                                        |
 | `POST` | `/analyze`  | **Signed in.** Upload an image (`image` field, `multipart/form-data`), get a diagnosis with Grad-CAM overlay, top-3, and OOD check. The photo and heatmap are kept with the scan. Optional `model` field selects an architecture; optional `latitude`/`longitude` tag the scan. Rate-limited (default 10/minute, 100/day per IP). |
 | `GET`  | `/history`  | **Signed in.** Your own scans, newest first, with decoded `top3`. Never filenames, paths or hashes. Query: `?limit=N` (1–200). |
-| `GET`  | `/scans/<id>` | **Signed in, owner only.** Replays a saved result: diagnosis, advice, model, photo and heatmap URLs. `DELETE` removes the scan and its files. |
-| `GET`  | `/scans/<id>/photo`, `/scans/<id>/heatmap` | **Owner only.** The kept images, sent with `Cache-Control: private, no-store`. |
+| `GET`  | `/scans/<id>` | **Signed in.** Your scan, or a shared one. Replays the result: diagnosis, advice, model, photo and heatmap URLs. Someone else's scan shows a rounded location. `DELETE` (owner) removes the scan and its files. |
+| `GET`  | `/scans/<id>/photo`, `/scans/<id>/heatmap` | **Owner, or anyone if shared.** The kept images, sent with `Cache-Control: private, no-store`. |
 | `GET`  | `/stats`    | **Signed in.** Your totals and most-detected diseases. |
 | `GET/POST` | `/auth/*` | `me`, `csrf`, `signup`, `login`, `login/mfa`, `logout`, `verify-email`, `resend-verification`, `forgot-password`, `reset-password`. |
 | `POST/PATCH/GET` | `/account/*` | `profile`, `password`, `role`, `mfa/setup`, `mfa/enable`, `mfa/disable`, `mfa/recovery-codes`, `export`, `delete`. |
 | `GET/POST` | `/admin/role-requests` | **Admins.** Professional role requests and approve/reject. |
+| `PATCH` | `/scans/<id>` | **Owner.** `{"visibility": "public" or "private"}`; sharing needs a confirmed email. |
+| `GET`  | `/feed`     | **Signed in.** Shared scans, newest first; page with `?before=<scan_id>`. |
+| `GET`  | `/map/points` | **Signed in.** Your located scans (exact) and others' shared ones (rounded). |
+| `POST` | `/scans/<id>/report` | **Signed in, not the owner.** `{"reason", "details"}`; reasons from `/report-reasons`. |
+| `GET/POST` | `/moderation/reports`, `/moderation/scans/<id>` | **Moderators and admins.** The report queue; `{"action": "hide" or "keep"}`. |
+| `PATCH` | `/account/preferences` | `{"default_visibility": ...}` for new scans. |
 | `GET`  | `/models`   | Every trained model currently loaded, for the UI's model selector. |
 | `GET`  | `/model-comparison` | Head-to-head benchmark results written by `benchmark_models.py`, or `available: false` if none has been run. |
 | `GET`  | `/model-info` | What is loaded: trained model vs demo, training metadata, OOD gate configuration. Backs the Profile view. |
@@ -647,9 +676,11 @@ Managed hosts provide it; on your own server put nginx or Caddy in front.
 - **Content-addressed uploads.** Every upload is SHA-256 hashed; a repeated
   image reuses its existing `uploads` row.
 - **Parameterized SQL only.** All database access goes through SQLAlchemy.
-- **Photos are private to their owner.** Kept photos and heatmaps live outside
+- **Photos are private unless shared.** Kept photos and heatmaps live outside
   the public `static/` folder, under keys that never contain user input, and are
-  streamed only after an ownership check, with `no-store` caching.
+  streamed only after an access check (owner, or a shared and unhidden scan),
+  with `no-store` caching. Their metadata (EXIF, including GPS) is removed when
+  they are kept.
 - **Nothing left behind on failure.** Only a successful diagnosis keeps the photo
   and writes rows; rejections and errors delete the temporary file.
 - **Accounts.** Passwords are hashed (Werkzeug scrypt); sessions use HttpOnly,
@@ -659,9 +690,9 @@ Managed hosts provide it; on your own server put nginx or Caddy in front.
   the database for now; encrypting them is on the roadmap.
 - **No fake diagnoses in production.** The random demo classifier only runs when
   `ALLOW_MOCK` is on, which production forbids.
-- **History never exposes file identity.** `/history` omits filenames, paths and
-  hashes. Your own coordinates keep full precision; public views (phase 2) will
-  round them to `COORD_PRECISION` places.
+- **No file identity or exact location for others.** Nothing returns another
+  person's filename, path, hash, email or exact coordinates; shared locations
+  are rounded to `COORD_PRECISION` places. Your own scans keep full precision.
 - **Abuse limits.** `/analyze` is rate-limited per IP; errors are JSON.
 - **No silent substitution.** A predicted class missing from the disease table
   returns HTTP 500 `unknown_disease_id`, never another disease's advice.

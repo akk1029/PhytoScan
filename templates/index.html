@@ -560,6 +560,43 @@
   button.mini-row:focus-visible { outline: 2px solid var(--green-600); outline-offset: 2px; }
   .mini-row .chev { color: var(--muted); font-size: 0.95rem; }
 
+  /* ── Tabs (Home: yours / community) ── */
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 1rem;
+         background: #e7ece9; border-radius: var(--r-md); }
+  .seg button { min-height: 40px; border: none; border-radius: var(--r-sm); background: transparent;
+                font-family: var(--sans); font-size: 0.9375rem; font-weight: 500; color: var(--muted); cursor: pointer; }
+  .seg button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: var(--shadow-sm); }
+  .seg button:focus-visible { outline: 2px solid var(--green-600); outline-offset: 1px; }
+
+  /* ── Community feed ── */
+  .feed { display: grid; gap: 0.75rem; }
+  .feed-card {
+    display: flex; gap: 0.85rem; align-items: center; width: 100%; padding: 0.75rem;
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg);
+    box-shadow: var(--shadow-sm); cursor: pointer; text-align: left; font: inherit; color: inherit;
+    transition: transform 150ms ease, border-color 150ms ease;
+  }
+  .feed-card:hover { border-color: var(--green-300); transform: translateY(-1px); }
+  .feed-card:focus-visible { outline: 2px solid var(--green-600); outline-offset: 2px; }
+  .thumb { width: 72px; height: 72px; flex-shrink: 0; border-radius: var(--r-md); object-fit: cover; background: #eef1ef; }
+  .feed-main { flex: 1; min-width: 0; }
+  .feed-title { font-size: 1rem; font-weight: 500; color: var(--ink); }
+  .feed-sub { font-size: 0.8125rem; color: var(--muted); margin-top: 0.15rem; display: flex; flex-wrap: wrap; gap: 0.2rem 0.4rem; align-items: center; }
+  .verified { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--green-700); font-weight: 500; }
+  .pill-sev { display: inline-block; border-radius: 999px; padding: 0.05rem 0.5rem; font-size: 0.75rem; font-weight: 500; }
+
+  /* ── Sharing switch ── */
+  .share-row { margin-bottom: 1rem; }
+  .share-row .toggle-row strong { font-size: 0.9375rem; }
+  .hidden-note { margin-top: 0.75rem; padding: 0.7rem 0.9rem; border-radius: var(--r-md); background: var(--amber-tint); color: var(--amber-text); font-size: 0.875rem; }
+
+  /* ── Map legend ── */
+  .legend { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 0.75rem; font-size: 0.8125rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .dot.mine { background: var(--green-600); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--green-600); }
+  .dot.others { background: #fff; border: 3px solid var(--ink-2); }
+
   /* ── Scan detail ── */
   .detail-meta { font-size: 0.9375rem; color: var(--muted); }
   .back-link { margin: 1rem 0 -0.5rem -0.6rem; }
@@ -650,13 +687,24 @@
     <div class="hero">
       <div class="hero-label">Overview</div>
       <h2 class="hero-title" id="home-title">Your scans</h2>
-      <p class="hero-sub">Every scan you saved, newest first. Open one to see its photo and advice again.</p>
+      <p class="hero-sub" id="home-sub">Every scan you saved, newest first. Open one to see its photo and advice again.</p>
     </div>
 
     <button class="btn btn-primary" onclick="showView('detect')" style="margin-bottom:1rem">
       <i class="ph-bold ph-scan" aria-hidden="true"></i>Scan a leaf
     </button>
 
+    <div class="seg" role="tablist" aria-label="Which scans">
+      <button role="tab" id="tab-yours" aria-selected="true" onclick="homeTab('yours')">Yours</button>
+      <button role="tab" id="tab-community" aria-selected="false" onclick="homeTab('community')">Community</button>
+    </div>
+
+    <div id="home-community" hidden>
+      <div class="feed" id="feed-list"></div>
+      <div class="btn-row"><button class="btn btn-secondary" id="feed-more" onclick="loadFeed(true)" hidden>Show older scans</button></div>
+    </div>
+
+    <div id="home-yours">
     <div class="food-sec-grid" style="margin-bottom:1rem">
       <div class="stat-card">
         <div class="big-num" id="home-total-scans">—</div>
@@ -677,6 +725,7 @@
       <h3 class="panel-title">Most detected</h3>
       <div id="home-top-diseases" class="mini-list"></div>
     </div>
+    </div><!-- /home-yours -->
   </section>
 
   <!-- ═══════════════ SCAN ═══════════════ -->
@@ -740,6 +789,8 @@
   <!-- ─────────────── RESULTS (most important first) ─────────────── -->
   <div id="results-section">
     <div id="alert-banner"></div>
+
+    <div id="result-share" class="panel share-row"></div>
 
     <h3 class="section-title">Diagnosis</h3>
     <div id="diagnosis-card">
@@ -867,7 +918,7 @@
     <div class="hero">
       <div class="hero-label">Map</div>
       <h2 class="hero-title">Scan locations</h2>
-      <p class="hero-sub">Your scans saved with a location. Tagging stays off until you turn it on.</p>
+      <p class="hero-sub">Your located scans, and scans others shared with the community. Shared locations are rounded to about 1 km.</p>
     </div>
 
     <div class="panel">
@@ -886,6 +937,11 @@
       <div id="map-canvas"></div>
       <div class="empty-state" id="map-empty">
         No scans with a location yet. Turn on tagging above, then scan a leaf.
+      </div>
+      <div class="legend" id="map-legend" hidden>
+        <span><i class="dot mine"></i>Your scans</span>
+        <span><i class="dot others"></i>Shared by others</span>
+        <span>Colour: <b style="color:#e5484d">high</b> · <b style="color:#e0952a">medium</b> · <b style="color:#1f7a3d">low</b></span>
       </div>
     </div>
   </section>
@@ -927,6 +983,16 @@
       <div id="security-panel"></div>
     </div>
 
+    <div class="panel">
+      <h3 class="panel-title">Sharing</h3>
+      <div id="sharing-panel"></div>
+    </div>
+
+    <div class="panel" id="mod-panel-wrap" hidden>
+      <h3 class="panel-title">Reported scans</h3>
+      <div id="mod-panel"></div>
+    </div>
+
     <div class="panel" id="admin-panel-wrap" hidden>
       <h3 class="panel-title">Role requests</h3>
       <div id="admin-panel"></div>
@@ -957,7 +1023,9 @@
     <div class="panel">
       <h3 class="panel-title">Privacy</h3>
       <ul class="action-list privacy-list">
-        <li>Your photos and heatmaps are kept with your scans so you can reopen them. Only you can see them.</li>
+        <li>Your photos and heatmaps are kept with your scans so you can reopen them. Only you can see them, unless you share a scan.</li>
+        <li>A shared scan shows its photo, diagnosis, your name and a location rounded to about 1 km. Your exact location and email stay private.</li>
+        <li>Photos are saved without their hidden metadata, such as the GPS position a phone adds.</li>
         <li>Photos rejected as non-rice are deleted and never saved.</li>
         <li>Deleting a scan deletes its photo. Deleting your account deletes everything.</li>
         <li>Coordinates are saved only while location tagging is on.</li>
@@ -1102,7 +1170,7 @@ function showView(name) {
   setActiveView(name);
   if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
 
-  if (name === 'home')    loadHome();
+  if (name === 'home')    homeTab(homeTabName);
   if (name === 'map')     loadMap();
   if (name === 'alerts')  loadAlerts();
   if (name === 'profile') { loadProfile(); loadComparison(); }
@@ -1117,6 +1185,64 @@ function route(hash) {
 }
 
 // ── Home ───────────────────────────────────────────
+let homeTabName = 'yours';
+let feedCursor = null;
+
+function homeTab(name) {
+  homeTabName = name;
+  document.getElementById('tab-yours').setAttribute('aria-selected', name === 'yours');
+  document.getElementById('tab-community').setAttribute('aria-selected', name === 'community');
+  document.getElementById('home-yours').hidden = name !== 'yours';
+  document.getElementById('home-community').hidden = name !== 'community';
+  document.getElementById('home-title').textContent = name === 'yours' ? 'Your scans' : 'Community';
+  document.getElementById('home-sub').textContent = name === 'yours'
+    ? 'Every scan you saved, newest first. Open one to see its photo and advice again.'
+    : 'Scans people shared, newest first. Professional roles show a verified badge.';
+  if (name === 'community') loadFeed(false); else loadHome();
+}
+
+function authorLine(a) {
+  const badge = a && a.verified
+    ? ` <span class="verified"><i class="ph-bold ph-seal-check" aria-hidden="true"></i>${escapeHtml(a.role_label)}</span>` : '';
+  return `${escapeHtml(a ? a.display_name : 'Someone')}${badge}`;
+}
+
+function feedCard(c) {
+  const thumb = c.photo_url
+    ? `<img class="thumb" src="${c.photo_url}" alt="" loading="lazy" />`
+    : '<div class="thumb"></div>';
+  const sev = c.severity === 'None' ? 'Healthy' : c.severity;
+  return `
+    <button class="feed-card" onclick="openScan(${Number(c.scan_id)})">
+      ${thumb}
+      <div class="feed-main">
+        <div class="feed-title">${escapeHtml(sentence(c.disease_name))}</div>
+        <div class="feed-sub"><span class="pill-sev" style="${sevStyle(c.severity)}">${escapeHtml(sev)}</span>
+          <span>${c.confidence}%</span><span>·</span><span>${timeAgo(c.shared_at || c.scanned_at)}</span></div>
+        <div class="feed-sub">${c.is_mine ? 'You' : authorLine(c.author)}</div>
+      </div>
+      <i class="ph-bold ph-caret-right chev" aria-hidden="true"></i>
+    </button>`;
+}
+
+async function loadFeed(more) {
+  const list = document.getElementById('feed-list');
+  const btn = document.getElementById('feed-more');
+  if (!more) { feedCursor = null; list.innerHTML = ''; }
+  try {
+    const data = await getJSON('/feed?limit=20' + (feedCursor ? '&before=' + feedCursor : ''));
+    if (!more && !data.items.length) {
+      list.innerHTML = emptyState('Nobody has shared a scan yet. Share one of yours from its page.');
+    } else {
+      list.insertAdjacentHTML('beforeend', data.items.map(feedCard).join(''));
+    }
+    if (data.items.length) feedCursor = data.items[data.items.length - 1].scan_id;
+    btn.hidden = !data.has_more;
+  } catch (err) {
+    list.innerHTML = emptyState('Could not load the community feed: ' + err.message);
+  }
+}
+
 async function loadHome() {
   const topEl = document.getElementById('home-top-diseases');
   const recentEl = document.getElementById('home-recent');
@@ -1182,49 +1308,55 @@ let mapMarkers = [];
 async function loadMap() {
   const canvas = document.getElementById('map-canvas');
   const empty  = document.getElementById('map-empty');
-  let located = [];
+  const legend = document.getElementById('map-legend');
+  let pts = { mine: [], community: [] };
 
   try {
-    const hist = await getJSON('/history?limit=200');
-    located = hist.scans.filter(s => s.latitude != null && s.longitude != null);
+    pts = await getJSON('/map/points');
   } catch (err) {
     empty.textContent = 'Could not load scan locations: ' + err.message;
   }
 
-  if (!located.length) {
+  const all = [...pts.mine.map(p => ({ ...p, mine: true })), ...pts.community.map(p => ({ ...p, mine: false }))];
+  if (!all.length) {
     canvas.classList.remove('active');
+    legend.hidden = true;
     empty.style.display = 'block';
     return;
   }
   empty.style.display = 'none';
+  legend.hidden = false;
   canvas.classList.add('active');
 
   if (!mapObj) {
     mapObj = L.map('map-canvas');
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      // Coordinates arrive rounded to about 1 km, so street-level zoom would
-      // suggest a precision the data does not have.
+      // Shared coordinates are rounded to about 1 km, so street-level zoom
+      // would suggest a precision the data does not have.
       maxZoom: 14,
       attribution: '&copy; OpenStreetMap contributors'
     }).addTo(mapObj);
   }
 
   mapMarkers.forEach(m => mapObj.removeLayer(m));
-  mapMarkers = located.map(s => {
+  mapMarkers = all.map(s => {
     const sev = (s.severity || '').toLowerCase();
-    const color = isUrgent(s) ? '#e5484d' : (sev === 'medium' ? '#e0952a' : '#1f7a3d');
-    return L.circleMarker([s.latitude, s.longitude], {
-      radius: 9, color: '#ffffff', weight: 2, fillColor: color, fillOpacity: 0.92
-    }).addTo(mapObj).bindPopup(
+    const color = isUrgent(s) ? '#e5484d' : (sev.includes('medium') ? '#e0952a' : '#1f7a3d');
+    // Yours: solid with a white ring. Others: white centre, coloured ring.
+    const style = s.mine
+      ? { radius: 9, color: '#ffffff', weight: 2, fillColor: color, fillOpacity: 0.95 }
+      : { radius: 7, color: color, weight: 3, fillColor: '#ffffff', fillOpacity: 0.95 };
+    return L.circleMarker([s.latitude, s.longitude], style).addTo(mapObj).bindPopup(
       `<strong>${escapeHtml(sentence(s.disease_name))}</strong><br/>` +
-      `${s.confidence}% · ${escapeHtml(s.severity)}<br/>${timeAgo(s.scanned_at)}<br/>` +
+      `${s.confidence}% · ${escapeHtml(s.severity)} · ${timeAgo(s.scanned_at)}<br/>` +
+      `${s.mine ? 'Your scan' : 'Shared by ' + authorLine(s.author)}<br/>` +
       `<a href="#scan=${Number(s.scan_id)}">Open scan</a>`
     );
   });
 
   // The container was display:none until now, so Leaflet must re-measure it.
   mapObj.invalidateSize();
-  mapObj.fitBounds(L.latLngBounds(located.map(s => [s.latitude, s.longitude])).pad(0.3), { maxZoom: 12 });
+  mapObj.fitBounds(L.latLngBounds(all.map(s => [s.latitude, s.longitude])).pad(0.3), { maxZoom: 12 });
 }
 
 // ── Location opt-in (per browser, never on by default) ──
@@ -1374,7 +1506,7 @@ async function loadProfile() {
     const me = await getJSON('/auth/me');
     currentUser = me.user;
   } catch (err) { /* keep the last known account */ }
-  renderAccount(); renderRole(); renderSecurity(); renderAdmin();
+  renderAccount(); renderSharing(); renderRole(); renderSecurity(); renderModeration(); renderAdmin();
   document.getElementById('delete-account-area').innerHTML = '';
 
   try {
@@ -1617,6 +1749,118 @@ async function decideRole(userId, decision) {
   renderAdmin();
 }
 
+// ── Sharing ────────────────────────────────────────
+function shareToggleHtml(scanId, visibility, hidden, hiddenReason) {
+  const on = visibility === 'public';
+  return `
+    <label class="toggle-row" for="share-${scanId}">
+      <span class="tr-text">
+        <strong>Share with the community</strong>
+        <em>${on ? 'Everyone signed in can see this scan, your name and a location rounded to about 1 km.'
+                 : 'Only you can see this scan.'}</em>
+      </span>
+      <input type="checkbox" id="share-${scanId}" ${on ? 'checked' : ''} onchange="setShared(${Number(scanId)}, this)" />
+    </label>
+    ${hidden ? `<p class="hidden-note">Hidden from the community: ${escapeHtml(hiddenReason || 'by a moderator')}.</p>` : ''}
+    <p class="form-error" id="share-err-${scanId}" role="alert" hidden></p>`;
+}
+
+async function setShared(scanId, input) {
+  const visibility = input.checked ? 'public' : 'private';
+  const { res, data } = await api('/scans/' + scanId, { method: 'PATCH', json: { visibility } });
+  if (!res.ok) {
+    input.checked = !input.checked;
+    formError('share-err-' + scanId, data.message || 'Could not change sharing.');
+    return;
+  }
+  formError('share-err-' + scanId, '');
+  input.closest('.toggle-row').querySelector('em').textContent = visibility === 'public'
+    ? 'Everyone signed in can see this scan, your name and a location rounded to about 1 km.'
+    : 'Only you can see this scan.';
+  notice(visibility === 'public' ? 'Shared with the community.' : 'Now private.');
+}
+
+function renderSharing() {
+  const u = currentUser;
+  const on = u.default_visibility === 'public';
+  document.getElementById('sharing-panel').innerHTML = `
+    <label class="toggle-row" for="pref-share">
+      <span class="tr-text">
+        <strong>Share my new scans by default</strong>
+        <em>You can still change each scan on its page. Shared scans show the photo, diagnosis, your name and a location rounded to about 1 km.</em>
+      </span>
+      <input type="checkbox" id="pref-share" ${on ? 'checked' : ''} onchange="setDefaultSharing(this)" />
+    </label>
+    ${u.email_verified ? '' : '<p class="form-note">Confirm your email to share scans.</p>'}
+    <p class="form-error" id="pref-share-err" role="alert" hidden></p>`;
+}
+
+async function setDefaultSharing(input) {
+  const data = await submitJSON('/account/preferences',
+    { default_visibility: input.checked ? 'public' : 'private' }, 'pref-share-err', 'PATCH');
+  if (!data) { input.checked = !input.checked; return; }
+  currentUser = data.user;
+  notice(input.checked ? 'New scans will be shared.' : 'New scans will stay private.');
+}
+
+let REPORT_REASONS = null;
+async function showReportForm(scanId) {
+  if (!REPORT_REASONS) REPORT_REASONS = (await getJSON('/report-reasons')).reasons;
+  const opts = Object.entries(REPORT_REASONS).map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`).join('');
+  document.getElementById('report-area').innerHTML = `
+    <form class="panel" onsubmit="event.preventDefault(); sendReport(${Number(scanId)})">
+      <h3 class="panel-title">Report this scan</h3>
+      <label class="field"><span>What's wrong?</span><div class="select-wrap"><select id="report-reason">${opts}</select></div></label>
+      <label class="field"><span>Details (optional)</span><textarea class="input" id="report-details" maxlength="1000"></textarea></label>
+      <div class="btn-row two">
+        <button class="btn btn-primary" type="submit">Send report</button>
+        <button class="btn btn-secondary" type="button" onclick="document.getElementById('report-area').innerHTML=''">Cancel</button>
+      </div>
+      <p class="form-error" id="report-err" role="alert" hidden></p>
+    </form>`;
+}
+
+async function sendReport(scanId) {
+  const data = await submitJSON(`/scans/${scanId}/report`, {
+    reason: document.getElementById('report-reason').value,
+    details: document.getElementById('report-details').value }, 'report-err');
+  if (data) {
+    document.getElementById('report-area').innerHTML =
+      `<p class="form-ok">${data.already_reported ? 'You already reported this scan.' : 'Thanks. A moderator will look at it.'}</p>`;
+  }
+}
+
+async function renderModeration() {
+  const staff = currentUser.is_admin || currentUser.is_moderator;
+  document.getElementById('mod-panel-wrap').hidden = !staff;
+  if (!staff) return;
+  const el = document.getElementById('mod-panel');
+  try {
+    const data = await getJSON('/moderation/reports');
+    el.innerHTML = data.items.length ? data.items.map(it => `
+      <div class="request-row">
+        <button class="feed-card" onclick="openScan(${Number(it.scan_id)})" style="box-shadow:none">
+          ${it.photo_url ? `<img class="thumb" src="${it.photo_url}" alt="" loading="lazy" />` : '<div class="thumb"></div>'}
+          <div class="feed-main"><div class="feed-title">${escapeHtml(sentence(it.disease_name))}</div>
+            <div class="feed-sub">${authorLine(it.author)} · ${it.hidden ? 'hidden' : 'visible'}</div></div>
+        </button>
+        <p>${it.reports.map(r => `• ${escapeHtml(r.reason)}${r.details ? ': ' + escapeHtml(r.details) : ''}`).join('\n')}</p>
+        <div class="btn-row-inline">
+          <button class="btn-text" onclick="moderate(${Number(it.scan_id)}, 'keep')">Keep it up</button>
+          <button class="btn-text danger" onclick="moderate(${Number(it.scan_id)}, 'hide')">Hide it</button>
+        </div>
+      </div>`).join('') : emptyState('No reported scans waiting.');
+  } catch (err) {
+    el.innerHTML = emptyState('Could not load reports: ' + err.message);
+  }
+}
+
+async function moderate(scanId, action) {
+  const { res, data } = await api(`/moderation/scans/${scanId}`, { method: 'POST', json: { action } });
+  notice(res.ok ? (action === 'hide' ? 'Hidden from the community.' : 'Kept up; reports closed.') : (data.message || 'That did not work.'), !res.ok);
+  renderModeration();
+}
+
 // ── Sign-in screen ─────────────────────────────────
 const AUTH_COPY = {
   signin: ['Sign in to PhytoScan', 'Check rice leaves for disease and keep every result, with its photo, in your own history.'],
@@ -1784,7 +2028,9 @@ async function openScan(id, push = true) {
   }
   const d = s.disease;
   document.getElementById('sd-title').textContent = sentence(d.name);
-  document.getElementById('sd-meta').textContent = `${localTime(s.scanned_at)} · ${s.model_label}`;
+  document.getElementById('sd-meta').innerHTML = s.is_mine
+    ? `${escapeHtml(localTime(s.scanned_at))} · ${escapeHtml(s.model_label)}`
+    : `Shared by ${authorLine(s.author)} · ${escapeHtml(localTime(s.scanned_at))}`;
   const img = (url, alt) => url
     ? `<div class="explain-img-wrap"><img src="${url}" alt="${alt}" loading="lazy" /></div>`
     : emptyState('Not stored for this scan.');
@@ -1792,8 +2038,13 @@ async function openScan(id, push = true) {
     <div class="top3-row"><span class="top3-name">${escapeHtml(prettyName(t.disease_id))}</span>
       <div class="top3-track"><div class="top3-fill" style="width:${Number(t.confidence)}%"></div></div>
       <span class="top3-pct">${t.confidence}%</span></div>`).join('');
-  const loc = s.latitude != null ? `${s.latitude.toFixed(4)}, ${s.longitude.toFixed(4)}` : 'Not tagged';
-  body.innerHTML = `
+  const loc = s.latitude != null
+    ? (s.is_mine ? `${s.latitude.toFixed(4)}, ${s.longitude.toFixed(4)}` : `${s.latitude.toFixed(2)}, ${s.longitude.toFixed(2)}`)
+    : 'Not tagged';
+  const top = s.is_mine
+    ? `<div class="panel share-row">${shareToggleHtml(s.scan_id, s.visibility, s.hidden, s.hidden_reason)}</div>`
+    : (s.hidden ? '<p class="hidden-note" style="margin-bottom:1rem">Hidden from the community after reports.</p>' : '');
+  body.innerHTML = top + `
     <div id="diagnosis-card" style="margin-bottom:1rem">
       <div class="diagnosis-header">
         <div>
@@ -1817,9 +2068,9 @@ async function openScan(id, push = true) {
       <div class="action-panel"><h3><i class="ph-bold ph-shield-check" aria-hidden="true"></i>Prevention</h3>
         <ul class="action-list">${(d.prevention || []).map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul></div>
     </div>
-    <h3 class="section-title">Your photo and where the model looked</h3>
+    <h3 class="section-title">${s.is_mine ? 'Your photo' : 'Photo'} and where the model looked</h3>
     <div class="panel"><div class="explain-grid">
-      <div><div class="explain-img-label">Your photo</div>${img(s.photo_url, 'Your leaf photo')}</div>
+      <div><div class="explain-img-label">${s.is_mine ? 'Your photo' : 'Photo'}</div>${img(s.photo_url, 'Leaf photo')}</div>
       <div><div class="explain-img-label">Grad-CAM heatmap</div>${img(s.heatmap_url, 'Grad-CAM heatmap over the leaf')}</div>
     </div></div>
     <div class="panel">
@@ -1828,14 +2079,18 @@ async function openScan(id, push = true) {
         ${kvRow('Scanned', localTime(s.scanned_at))}
         ${kvRow('Model', s.model_label)}
         ${kvRow('Rice similarity', s.ood ? s.ood.rice_score + '/100' : 'n/a')}
-        ${kvRow('Location', loc)}
+        ${kvRow(s.is_mine ? 'Location' : 'Location (about 1 km)', loc)}
       </div>
     </div>
     <div class="btn-row two result-actions">
       <button class="btn btn-primary" onclick="showView('detect')"><i class="ph-bold ph-scan" aria-hidden="true"></i>Scan a leaf</button>
-      <button class="btn btn-secondary" style="color:var(--red-text)" onclick="deleteScan(${Number(s.scan_id)})">
-        <i class="ph-bold ph-trash" aria-hidden="true"></i>Delete this scan</button>
-    </div>`;
+      ${s.is_mine
+        ? `<button class="btn btn-secondary" style="color:var(--red-text)" onclick="deleteScan(${Number(s.scan_id)})">
+             <i class="ph-bold ph-trash" aria-hidden="true"></i>Delete this scan</button>`
+        : `<button class="btn btn-secondary" onclick="showReportForm(${Number(s.scan_id)})">
+             <i class="ph-bold ph-flag" aria-hidden="true"></i>Report this scan</button>`}
+    </div>
+    <div id="report-area" style="margin-top:1rem"></div>`;
 }
 
 async function deleteScan(id) {
@@ -2072,6 +2327,10 @@ function renderResults(data) {
   // Charts
   renderDetectionsChart(stats.detections, d.name);
   renderYieldChart(stats.yield_data);
+
+  const shareEl = document.getElementById('result-share');
+  shareEl.innerHTML = shareToggleHtml(data.scan_id, data.visibility, false) +
+    (data.share_note ? `<p class="form-note">${escapeHtml(data.share_note)}</p>` : '');
 
   document.getElementById('results-section').classList.add('visible');
   setAnalyzeLook(true);

@@ -96,6 +96,8 @@ class Config:
     TRUSTED_PROXIES = _int("TRUSTED_PROXIES", 1 if IS_PRODUCTION else 0)
 
     RATELIMIT_AUTH = os.environ.get("RATELIMIT_AUTH") or "10 per minute;60 per hour"
+    # Reports from different people that hide a shared scan until a moderator decides.
+    AUTO_HIDE_REPORTS = _int("AUTO_HIDE_REPORTS", 3)
 
     # ── Accounts ──
     PASSWORD_MIN_LENGTH = _int("PASSWORD_MIN_LENGTH", 10)

@@ -112,6 +112,11 @@ class Config:
     REMEMBER_COOKIE_DURATION = 60 * 60 * 24 * _int("REMEMBER_DAYS", 30)
     WTF_CSRF_TIME_LIMIT = None          # token lives as long as the session
 
+    # ── Weather for advice (see weather.py) ──
+    WEATHER_ENABLED = _bool("WEATHER_ENABLED", True)
+    WEATHER_API_URL = os.environ.get("WEATHER_API_URL") or "https://api.open-meteo.com/v1/forecast"
+    WEATHER_TIMEOUT = _int("WEATHER_TIMEOUT", 8)
+
     # ── Kept photos and heatmaps (see storage.py) ──
     PHOTO_DIR = os.environ.get("PHOTO_DIR") or os.path.join(BASE_DIR, "storage", "photos")
 

@@ -1,0 +1,311 @@
+{
+  "_about": {
+    "purpose": "Disease conditions and management for PhytoScan's advice. Every quote is copied word for word from the cited page. Numeric checks use only numbers the source states. Anything PhytoScan adds is marked 'phytoscan_approximation'.",
+    "retrieved": "2026-11-28",
+    "review_status": "unreviewed",
+    "review_note": "Not yet checked by an agronomist. The app labels this advice as a preview until review_status is 'reviewed'.",
+    "chemical_note": "Product approvals differ by country. Check what is registered for rice where you farm and follow the label."
+  },
+  "diseases": {
+    "bacterial_leaf_blight": {
+      "source": {
+        "publisher": "IRRI Rice Knowledge Bank",
+        "title": "Bacterial blight",
+        "url": "http://www.knowledgebank.irri.org/training/fact-sheets/pest-management/diseases/item/bacterial-blight",
+        "content_experts": "CM Vera Cruz, I Ona, NP Castilla, R Opulencia"
+      },
+      "conditions": [
+        {
+          "id": "temperature",
+          "label": "Temperature",
+          "quote": "In general, the disease favors temperatures at 25−34°C, with relative humidity above 70%.",
+          "check": {"metric": "temp_mean", "min": 25, "max": 34, "unit": "°C"}
+        },
+        {
+          "id": "humidity",
+          "label": "Humidity",
+          "quote": "In general, the disease favors temperatures at 25−34°C, with relative humidity above 70%.",
+          "check": {"metric": "rh_mean", "min": 70, "unit": "%"}
+        },
+        {
+          "id": "rain_wind",
+          "label": "Rain and wind",
+          "quote": "It is commonly observed when strong winds and continuous heavy rains occur, allowing the disease-causing bacteria to easily spread through ooze droplets on lesions of infected plants.",
+          "show": ["rain_total", "wind_max"]
+        }
+      ],
+      "risk_factors": [
+        "Bacterial blight can be severe in susceptible rice varieties under high nitrogen fertilization.",
+        "The disease is most likely to develop in areas that have weeds and stubbles of infected plants."
+      ],
+      "stages": "The earlier the disease occurs, the higher the yield loss.",
+      "management": [
+        {"kind": "variety", "text": "Planting resistant varieties has been proven to be the most efficient, most reliable, and cheapest way to control bacterial blight."},
+        {"kind": "nutrients", "text": "Use balanced amounts of plant nutrients, especially nitrogen."},
+        {"kind": "water", "text": "Ensure good drainage of fields (in conventionally flooded crops) and nurseries."},
+        {"kind": "hygiene", "text": "Keep fields clean. Remove weed hosts and plow under rice stubble, straw, rice ratoons and volunteer seedlings, which can serve as hosts of bacteria."},
+        {"kind": "hygiene", "text": "Allow fallow fields to dry in order to suppress disease agents in the soil and plant residues."}
+      ]
+    },
+
+    "leaf_blast": {
+      "source": {
+        "publisher": "IRRI Rice Knowledge Bank",
+        "title": "Blast (leaf and collar)",
+        "url": "http://www.knowledgebank.irri.org/training/fact-sheets/pest-management/diseases/item/blast-leaf-collar",
+        "content_experts": "Adam Sparks, NP Castilla, CM Vera Cruz"
+      },
+      "conditions": [
+        {
+          "id": "rain_cool",
+          "label": "Rain, soil moisture and temperature",
+          "quote": "It occurs in areas with low soil moisture, frequent and prolonged periods of rain shower, and cool temperature in the daytime.",
+          "show": ["rain_days", "rain_total", "temp_max_mean"]
+        },
+        {
+          "id": "dew",
+          "label": "Dew (upland rice)",
+          "quote": "In upland rice, large day-night temperature differences that cause dew formation on leaves and overall cooler temperatures favor the development of the disease.",
+          "show": ["temp_range_mean"]
+        }
+      ],
+      "risk_factors": [
+        "Split nitrogen fertilizer application in two or more treatments. Excessive use of fertilizer can increase blast intensity."
+      ],
+      "stages": "Rice can have blast in all growth stages. However, leaf blast incidence tends to lessen as plants mature and develop adult plant resistance to the disease.",
+      "management": [
+        {"kind": "variety", "text": "The primary control option for blast is to plant resistant varieties. Contact your local agriculture office for up-to-date lists of varieties available."},
+        {"kind": "timing", "text": "Adjust planting time. Sow seeds early, when possible, after the onset of the rainy season."},
+        {"kind": "nutrients", "text": "Split nitrogen fertilizer application in two or more treatments. Excessive use of fertilizer can increase blast intensity."},
+        {"kind": "water", "text": "Flood the field as often as possible."},
+        {"kind": "nutrients", "text": "Silicon fertilizers (e.g., calcium silicate) can be applied to soils that are silicon deficient to reduce blast."},
+        {"kind": "chemical", "text": "Systemic fungicides like triazoles and strobilurins can be used judiciously for control to control blast. A fungicide application at heading can be effective in controlling the disease."}
+      ]
+    },
+
+    "neck_blast": {
+      "source": {
+        "publisher": "IRRI Rice Knowledge Bank",
+        "title": "Blast (node and neck)",
+        "url": "http://www.knowledgebank.irri.org/training/fact-sheets/pest-management/diseases/item/blast-node-neck",
+        "content_experts": "Adam Sparks, NP Castilla, CM Vera Cruz"
+      },
+      "conditions": [
+        {
+          "id": "rain_cool",
+          "label": "Rain, soil moisture and temperature",
+          "quote": "It occurs in areas with low soil moisture, frequent and prolonged periods of rain shower, and cool temperature in the daytime.",
+          "show": ["rain_days", "rain_total", "temp_max_mean"]
+        },
+        {
+          "id": "dew",
+          "label": "Dew (upland rice)",
+          "quote": "In upland rice, large day-night temperature differences that cause dew formation on leaves and overall cooler temperatures favor the development of the disease.",
+          "show": ["temp_range_mean"]
+        }
+      ],
+      "risk_factors": [
+        "Split nitrogen fertilizer application in two or more treatments. Excessive use of fertilizer can increase blast intensity."
+      ],
+      "stages": "If infection of the neck occurs before milky stage, no grain is formed, but if infection occurs later, poor quality grains are formed.",
+      "management": [
+        {"kind": "variety", "text": "The primary control option for blast is to plant resistant varieties. Contact your local agriculture office for up-to-date lists of varieties available."},
+        {"kind": "timing", "text": "Adjust planting time. Sow seeds early, when possible, after the onset of the rainy season."},
+        {"kind": "nutrients", "text": "Split nitrogen fertilizer application in two or more treatments. Excessive use of fertilizer can increase blast intensity."},
+        {"kind": "water", "text": "Flood the field as often as possible."},
+        {"kind": "nutrients", "text": "Silicon fertilizers (e.g., calcium silicate) can be applied to soils that are silicon deficient to reduce blast."},
+        {"kind": "chemical", "text": "Systemic fungicides like triazoles and strobilurins can be used judiciously for control to control blast. A fungicide application at heading can be effective in controlling the disease in cases where the risk of yield losses is high."}
+      ]
+    },
+
+    "sheath_blight": {
+      "source": {
+        "publisher": "IRRI Rice Knowledge Bank",
+        "title": "Sheath blight",
+        "url": "http://www.knowledgebank.irri.org/training/fact-sheets/pest-management/diseases/item/sheath-blight",
+        "content_experts": "Adam Sparks, NP Castilla, CM Vera Cruz"
+      },
+      "conditions": [
+        {
+          "id": "temperature",
+          "label": "Temperature",
+          "quote": "Sheath blight occurs in areas with high temperature (28−32°C), high levels of nitrogen fertilizer, and relative humidity of crop canopy from 85−100%.",
+          "check": {"metric": "temp_mean", "min": 28, "max": 32, "unit": "°C"}
+        },
+        {
+          "id": "humidity",
+          "label": "Humidity in the crop canopy",
+          "quote": "Sheath blight occurs in areas with high temperature (28−32°C), high levels of nitrogen fertilizer, and relative humidity of crop canopy from 85−100%.",
+          "check": {"metric": "rh_mean", "min": 85, "max": 100, "unit": "%"},
+          "phytoscan_approximation": "Weather data measures air humidity 2 m above the ground, not humidity inside the crop canopy, so this is an approximation."
+        },
+        {
+          "id": "season",
+          "label": "Rainy season",
+          "quote": "Plants are more vulnerable to sheath blight during the rainy season.",
+          "show": ["rain_days", "rain_total"]
+        }
+      ],
+      "risk_factors": [
+        "High seeding rate or close plant spacing, dense canopy, disease in the soil, sclerotia or infection bodies floating on the water, and growing of high yielding improved varieties also favor disease development."
+      ],
+      "stages": "Symptoms are usually observed from tillering to milk stage in a rice crop",
+      "management": [
+        {"kind": "variety", "text": "There is currently no resistant rice variety available for cultivation."},
+        {"kind": "nutrients", "text": "use a reasonable level of fertilizer adapted to the cropping season."},
+        {"kind": "spacing", "text": "use reasoned density of crop establishment (direct seeding or transplanting)."},
+        {"kind": "hygiene", "text": "carefully control of weeds, especially on the levees."},
+        {"kind": "water", "text": "drain rice fields relatively early in the cropping season to reduce sheath blight epidemics."},
+        {"kind": "spacing", "text": "improve canopy architecture by reducing seeding rate or providing wider plant spacing."},
+        {"kind": "chemical", "text": "use fungicide to treat seeds."}
+      ]
+    },
+
+    "brown_spot": {
+      "source": {
+        "publisher": "IRRI Rice Knowledge Bank",
+        "title": "Brown spot",
+        "url": "http://www.knowledgebank.irri.org/training/fact-sheets/pest-management/diseases/item/brown-spot",
+        "content_experts": "Adam Sparks, NP Castilla, CM Vera Cruz"
+      },
+      "conditions": [
+        {
+          "id": "humidity",
+          "label": "Humidity",
+          "quote": "The disease can develop in areas with high relative humidity (86−100%) and temperature between 16 and 36°C.",
+          "check": {"metric": "rh_mean", "min": 86, "max": 100, "unit": "%"}
+        },
+        {
+          "id": "temperature",
+          "label": "Temperature",
+          "quote": "The disease can develop in areas with high relative humidity (86−100%) and temperature between 16 and 36°C.",
+          "check": {"metric": "temp_mean", "min": 16, "max": 36, "unit": "°C"}
+        },
+        {
+          "id": "wetness",
+          "label": "Wet leaves",
+          "quote": "For infection to occur, the leaves must be wet for 8−24 hours.",
+          "check": {"metric": "humid_hours", "min": 8, "unit": "h"},
+          "phytoscan_approximation": "Weather data has no leaf-wetness reading. PhytoScan counts hours with air humidity at or above 90% as a stand-in, a common rule of thumb but not IRRI's."
+        }
+      ],
+      "risk_factors": [
+        "It is common in unflooded and nutrient-deficient soil, or in soils that accumulate toxic substances."
+      ],
+      "stages": "Brown spot can occur at all crop stages, but the infection is most critical during maximum tillering up to the ripening stages of the crop.",
+      "management": [
+        {"kind": "nutrients", "text": "Improving soil fertility is the first step in managing brown spot. To do this: monitor soil nutrients regularly; apply required fertilizers; for soils that are low in silicon, apply calcium silicate slag before planting."},
+        {"kind": "variety", "text": "Use resistant varieties. Contact your local agriculture office for up-to-date lists of varieties available."},
+        {"kind": "seed", "text": "Treat seeds with hot water (53−54°C) for 10−12 minutes before planting, to control primary infection at the seedling stage. To increase effectiveness of treatment, pre-soak seeds in cold water for eight hours."},
+        {"kind": "chemical", "text": "Use fungicides (e.g., iprodione, propiconazole, azoxystrobin, trifloxystrobin, and carbendazim) as seed treatments."}
+      ]
+    },
+
+    "narrow_brown_spot": {
+      "source": {
+        "publisher": "IRRI Rice Knowledge Bank",
+        "title": "Narrow brown spot",
+        "url": "http://www.knowledgebank.irri.org/training/fact-sheets/pest-management/diseases/item/narrow-brown-spot",
+        "content_experts": "Adam Sparks, NP Castilla, S Savary"
+      },
+      "conditions": [
+        {
+          "id": "temperature",
+          "label": "Temperature",
+          "quote": "The disease usually occurs in potassium deficient soils, and in areas with temperature ranging from 25−28°C.",
+          "check": {"metric": "temp_mean", "min": 25, "max": 28, "unit": "°C"}
+        }
+      ],
+      "risk_factors": [
+        "The disease usually occurs in potassium deficient soils, and in areas with temperature ranging from 25−28°C."
+      ],
+      "stages": "Plants are most susceptible during panicle initiation onwards, and damage becomes more severe as plants approach maturity.",
+      "management": [
+        {"kind": "variety", "text": "Use resistant varieties. Contact your local agriculture office for up-to-date lists of varieties available."},
+        {"kind": "hygiene", "text": "Remove weeds and weedy rice in the field and nearby areas to remove alternate hosts that allow the fungus to survive and infect new rice crops."},
+        {"kind": "nutrients", "text": "Use balanced nutrients; make sure that adequate potassium is used."},
+        {"kind": "chemical", "text": "If narrow brown spot poses a risk to the field, spray propiconazole at booting to heading stages."}
+      ]
+    },
+
+    "leaf_scald": {
+      "source": {
+        "publisher": "IRRI Rice Knowledge Bank",
+        "title": "Leaf scald",
+        "url": "http://www.knowledgebank.irri.org/training/fact-sheets/pest-management/diseases/item/leaf-scald",
+        "content_experts": "Adam Sparks, NP Castilla, CM Vera Cruz"
+      },
+      "conditions": [
+        {
+          "id": "wet",
+          "label": "Wet weather",
+          "quote": "Disease development usually occurs late in the season on mature leaves and is favored by wet weather, high nitrogen fertilization, and close spacing.",
+          "show": ["rain_days", "rain_total", "rh_mean"]
+        }
+      ],
+      "risk_factors": [
+        "Wet weather and high doses of nitrogenous fertilizer favor the disease.",
+        "It develops faster in wounded than in unwounded leaves."
+      ],
+      "stages": "Disease development usually occurs late in the season on mature leaves",
+      "management": [
+        {"kind": "variety", "text": "Use resistant varieties. Contact your local agriculture office for an up-to-date list of available varieties."},
+        {"kind": "nutrients", "text": "Avoid high use of fertilizer. Apply Nitrogen in split."},
+        {"kind": "hygiene", "text": "To prevent pathogen survival across cropping seasons: remove weeds; plow under of rice stubbles; remove infected rice ratoons."},
+        {"kind": "chemical", "text": "Use benomyl, carbendazim, quitozene, and thiophanate-methyl to treat seeds."},
+        {"kind": "chemical", "text": "In the field, spraying of benomyl, fentin acetate, edifenphos, and validamycin significantly reduce the incidence of leaf scald. Foliar application of captafol, mancozeb, and copper oxychloride also reduces the incidence and severity of the fungal disease."}
+      ]
+    },
+
+    "tungro": {
+      "source": {
+        "publisher": "IRRI Rice Knowledge Bank",
+        "title": "Tungro",
+        "url": "http://www.knowledgebank.irri.org/training/fact-sheets/pest-management/diseases/item/tungro",
+        "content_experts": "Adam Sparks, NP Castilla, CM Vera Cruz"
+      },
+      "conditions": [],
+      "no_weather_note": "IRRI links tungro to green leafhoppers and sources of the virus, not to a weather range: \"Tungro incidence depends on the availability of the virus sources and vector population.\"",
+      "risk_factors": [
+        "Tungro incidence depends on the availability of the virus sources and vector population.",
+        "Delayed or late planting, relative to the average date in a given area, makes the field susceptible for Tungro."
+      ],
+      "stages": "Tungro infection can occur during all growth stages of the rice plant. It is most frequently seen during the vegetative phase. Plants are most vulnerable at tillering stage.",
+      "management": [
+        {"kind": "fact", "text": "Once a rice plant is infected by tungro, it cannot be cured."},
+        {"kind": "variety", "text": "Grow tungro or leafhopper resistant varieties. This is the most economical means of managing the disease. There are tungro-resistant varieties available for the Philippines, Malaysia, Indonesia, India, and Bangladesh. Contact your local agriculture office for up-to-date lists of varieties available."},
+        {"kind": "timing", "text": "Practice synchronous planting with surrounding farms."},
+        {"kind": "timing", "text": "Adjust planting times to when green leafhopper are not in season or abundant, if known"},
+        {"kind": "hygiene", "text": "Plow infected stubbles immediately after harvest to reduce inoculum sources and destroy the eggs and breeding sites of green leaf hopper."},
+        {"kind": "fact", "text": "Using insecticides to control leafhoppers is often not effective, because green leafhoppers continuously move to surrounding fields and spread tungro rapidly in very short feeding times."}
+      ]
+    },
+
+    "rice_hispa": {
+      "source": {
+        "publisher": "IRRI Rice Knowledge Bank",
+        "title": "Rice hispa",
+        "url": "http://www.knowledgebank.irri.org/training/fact-sheets/pest-management/insects/item/rice-hispa",
+        "content_experts": "Jo Catindig"
+      },
+      "conditions": [
+        {
+          "id": "rain_then_dry",
+          "label": "Rain, then dry and humid",
+          "quote": "Heavy rains, especially in premonsoon or earliest monsoon periods, followed by abnormally low precipitation, minimum day-night temperature differential for a number of days, and high RH are favorable for the insect’s abundance.",
+          "show": ["rain_total", "temp_range_mean", "rh_mean"]
+        }
+      ],
+      "risk_factors": [
+        "The presence of grassy weeds in and near rice fields as alternate hosts harbor and encourage the pest to develop. Heavily fertilized field also encourages the damage.",
+        "The rice hispa is common in rainfed and irrigated wetland environments and is more abundant during the rainy season."
+      ],
+      "stages": null,
+      "management": [
+        {"kind": "nutrients", "text": "A cultural control method that is recommended for the rice hispa is to avoid over fertilizing the field."},
+        {"kind": "cultural", "text": "To prevent egg laying of the pests, the shoot tips can be cut. Clipping and burying shoots in the mud can reduce grub populations by 75−92%."},
+        {"kind": "biological", "text": "Among the biological control agents, there are small wasps that attack the eggs and larvae. A reduviid bug eats upon the adults. There are three fungal pathogens that attack the adults."}
+      ]
+    }
+  }
+}

@@ -23,6 +23,7 @@ image on disk after the diagnosis is produced.
 - [App navigation](#app-navigation)
 - [Accounts](#accounts)
 - [Sharing and the community](#sharing-and-the-community)
+- [Advice and weather](#advice-and-weather)
 - [HTTP API](#http-api)
 - [Training the model](#training-the-model)
 - [Comparing architectures](#comparing-architectures)
@@ -138,6 +139,8 @@ PhytoScan/
 ├── auth.py                    # Accounts: sign-in, MFA, email links, roles, export, deletion
 ├── community.py               # Sharing, community feed, shared map, reports, moderation
 ├── notes.py                   # Notes on scans: private or public, edit, delete, report
+├── advice.py                  # Advice for a scan: sourced management + weather comparison
+├── weather.py                 # Open-Meteo client (rounded locations, hourly cache)
 ├── extensions.py              # Flask extensions (database migrations, limits, CSRF, sessions)
 ├── storage.py                 # Where kept photos and heatmaps live (PHOTO_DIR)
 ├── mailer.py                  # Account emails: console in development, SMTP when hosted
@@ -179,7 +182,8 @@ PhytoScan/
 ├── .github/workflows/ci.yml   # Tests on SQLite + Postgres, Docker build
 │
 ├── data/
-│   └── disease_db.json        # Seed data: disease reference + food-security stats
+│   ├── disease_db.json        # Seed data: disease reference + food-security stats
+│   └── advice_sources.json    # Disease conditions and management, quoted from IRRI
 ├── templates/
 │   └── index.html             # Single-page UI
 └── rice_dataset/              # Training data, downloaded separately (not in git)
@@ -235,7 +239,7 @@ and addressable by URL fragment (`/#home`, `/#detect`, `/#map`, `/#alerts`,
 | View | What it shows | Backed by |
 | ---- | ------------- | --------- |
 | **Home** | Scan and upload totals, most-detected diseases, five most recent scans | `/stats`, `/history` |
-| **Scan** | The upload to diagnosis flow: diagnosis, treatment, Grad-CAM, top-3, charts | `/analyze` |
+| **Scan** | The upload to diagnosis flow: diagnosis, advice, Grad-CAM, top-3 | `/analyze` |
 | **Map** | Scans tagged with coordinates, plotted on OpenStreetMap tiles via Leaflet | `/history` |
 | **Alerts** | Scans that came back High or Critical severity, newest first, with a count badge on the nav | `/history` |
 | **Profile** | Which model is actually loaded, its training metadata, OOD configuration, and a stored-data summary | `/model-info`, `/stats` |
@@ -318,6 +322,41 @@ person who made it, and stays private unless they share it.
 - Feed cards show how many public notes a scan has. Your notes are included in
   *Download my data* and removed with your account.
 
+## Advice and weather
+
+Every piece of advice comes from `data/advice_sources.json`, where each
+sentence is quoted word for word from IRRI's Rice Knowledge Bank fact sheet
+for that condition, with the page's URL, its content experts and the date it
+was retrieved. A test checks every disease has an entry and that numeric
+checks use only numbers their quote states.
+
+- **What to do:** the source's management steps, non-chemical first. Chemical
+  steps carry a "check local registration" note, because approvals differ by
+  country.
+- **Weather risk** (scans with a location): Open-Meteo's past 7 and next 7
+  days, compared with the source.
+  - Where the source gives numbers (for example bacterial blight: 25–34 °C and
+    humidity above 70%), each day is marked inside or outside that range.
+  - Where the source describes conditions only in words ("wet weather", "cool
+    temperature in the daytime"), the app shows the weather and makes no
+    judgement. It never invents a threshold.
+  - Two approximations are labelled where used: air humidity standing in for
+    humidity inside the crop canopy (sheath blight), and hours at 90%+ humidity
+    standing in for leaf wetness (brown spot).
+- **Nearby:** how many shared scans of the same condition were made within
+  25 km in the last 30 days.
+- **Preview until reviewed.** `_about.review_status` in the source file is
+  `unreviewed`, and the app labels the advice a preview until someone with
+  agronomy knowledge has checked it and sets it to `reviewed`.
+- **Privacy:** the scan's location is rounded to about 1 km before it is sent
+  to Open-Meteo; responses are cached per location for an hour.
+- **Licensing:** Open-Meteo's free API is for non-commercial use, with
+  attribution (shown on the page). A commercial site needs their paid plan.
+
+The old treatment lists in `data/disease_db.json` had no source, and for
+bacterial blight recommended an antibiotic spray that IRRI does not. They are
+no longer shown or sent by the API.
+
 ## HTTP API
 
 Every response, including errors, is JSON.
@@ -339,6 +378,7 @@ Every response, including errors, is JSON.
 | `POST` | `/scans/<id>/report` | **Signed in, not the owner.** `{"reason", "details"}`; reasons from `/report-reasons`. |
 | `GET/POST` | `/moderation/reports`, `/moderation/scans/<id>` | **Moderators and admins.** The report queue; `{"action": "hide" or "keep"}`. |
 | `PATCH` | `/account/preferences` | `{"default_visibility": ...}` for new scans. |
+| `GET`  | `/scans/<id>/advice` | **Anyone who can see the scan.** Sourced management, the source's conditions compared with local weather, and nearby shared scans. |
 | `GET/POST` | `/scans/<id>/notes` | **Anyone who can see the scan.** The notes you may see; `POST {"body", "visibility"}` adds one. |
 | `PATCH/DELETE` | `/notes/<id>` | Edit (author) or delete (author, scan owner, moderator). |
 | `POST` | `/notes/<id>/report`, `/moderation/notes/<id>` | Report a public note; moderators `{"action": "hide" or "keep"}`. |

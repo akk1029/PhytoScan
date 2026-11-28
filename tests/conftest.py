@@ -51,6 +51,7 @@ def make_app(tmp_path, monkeypatch):
             "TRUSTED_PROXIES": 0,
             "WTF_CSRF_ENABLED": False,
             "MAIL_BACKEND": "console",
+            "WEATHER_ENABLED": False,       # never call the real weather API from tests
         }
         cfg.update(overrides)
         application = app_module.create_app(overrides=cfg, load_models=False)

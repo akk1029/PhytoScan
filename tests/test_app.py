@@ -66,7 +66,8 @@ def test_scan_detail_replays_the_result(client, leaf_png):
     sid = post_scan(client, leaf_png, latitude="3.0832641", longitude="101.5895205").get_json()["scan_id"]
     d = client.get(f"/scans/{sid}").get_json()
     assert d["scan_id"] == sid
-    assert d["disease"]["treatment"] and d["photo_url"] == f"/scans/{sid}/photo"
+    assert d["photo_url"] == f"/scans/{sid}/photo"
+    assert "treatment" not in d["disease"]          # advice comes from /advice, with sources
     assert d["latitude"] == pytest.approx(3.0832641)     # your own scan keeps full precision
 
 

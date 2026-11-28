@@ -7,12 +7,13 @@ Last checked against the code on **2026-11-28**.
 
 Status legend: 🔴 broken / blocks hosting · 🟠 not built · 🟡 leftover / dead weight · 🔵 undecided · ✅ resolved
 
-**Where things stand:** phases 0 to 3 are built. On top of the hosting
+**Where things stand:** phases 0 to 4 are built. On top of the hosting
 foundation (config, migrations, pinned dependencies, Dockerfile, health check,
 rate limits, CI), people now have accounts with optional two-step sign-in,
 verified professional roles, a private history that keeps each scan's photo
 and heatmap, and can share scans with a community feed, a shared map,
-reporting with moderation, and private or public notes on scans. Before a public deploy: run the Docker image once
+reporting with moderation, private or public notes on scans, and advice
+quoted from IRRI compared with the local weather. Before a public deploy: run the Docker image once
 (Docker Desktop's VM would not start on this machine), give kept photos a
 persistent home on the host, set up real email, and fix or hide ResNet50's
 leaky rice check.
@@ -30,8 +31,8 @@ start after phase 1.
 | **1. Accounts + private history** | Sign up and sign in, MFA, roles, see and reopen your own scans **with their photos** | ✅ built 2026-11-28 |
 | **2. Sharing + public feed** | Share per scan (with an account default); a community feed; the map shows everyone's shared scans; reports and moderation | ✅ built 2026-11-28 |
 | **3. Notes** | Notes on your own scans, private or public, and on other people's public scans | ✅ built 2026-11-28 |
-| **4. Context-aware advice** | Weather- and location-based disease risk, treatment timing, outbreak charts, all from cited sources | 🟠 next |
-| **5. Personalisation** | A field profile (location, variety, growth stage) shaping advice; nearby-outbreak alerts | 🟠 |
+| **4. Context-aware advice** | Weather- and location-based disease risk, treatment timing, all from cited sources | ✅ built 2026-11-28 (preview until reviewed) |
+| **5. Personalisation** | A field profile (location, variety, growth stage) shaping advice; nearby-outbreak alerts | 🟠 next |
 | **Later: alert follow-up** | Mark an alert as solved (or "treated, watching"), with the date and what worked, so Alerts shows only what still needs attention | 🔵 idea, 2026-11-28 |
 
 ### Decisions made (2026-11-28)
@@ -157,26 +158,53 @@ start after phase 1.
 - 🔵 **Replies or threads** under a note, if conversations grow.
 - 🔵 **"Helpful" marks** on notes, so good advice rises.
 
-### Phase 4 plan (next): context-aware advice
+### Phase 4: what was built (2026-11-28)
 
-The one area where accuracy matters most, so the order is sources first,
-code second.
+- **Sources first:** `data/advice_sources.json` holds the conditions and
+  management for all 9 conditions, quoted word for word from IRRI's Rice
+  Knowledge Bank fact sheets (retrieved 2026-11-28, with URLs and content
+  experts). All 90 quoted fragments were checked mechanically against the
+  downloaded pages.
+- **Numbers only where IRRI gives them:** bacterial blight (25–34 °C, humidity
+  above 70%), sheath blight (28–32 °C, canopy humidity 85–100%), brown spot
+  (16–36 °C, humidity 86–100%, leaves wet 8–24 h), narrow brown spot (25–28 °C).
+  Blast, leaf scald and rice hispa are described in words, so the app shows
+  the weather and makes no judgement. Tungro is driven by leafhoppers, not a
+  weather range.
+- **Weather** (`weather.py`): Open-Meteo, past 7 and next 7 days, locations
+  rounded to about 1 km, cached for an hour, failures reported plainly.
+- **Advice screen** on results and saved scans: "Preview" label, management
+  steps non-chemical first with a registration note, IRRI quotes next to the
+  weather for each condition (day counts, no charts; the 2026-11-28
+  review dropped all graphs as they repeated the text), nearby shared scans, and the citation.
+- **Unsourced advice removed:** the old seed data recommended an antibiotic
+  spray (streptomycin with tetracycline) for bacterial blight, which IRRI does
+  not. The old lists are no longer shown or served; a test keeps antibiotics
+  out of the sourced file.
+- **Tests:** 69 (11 new, weather replaced by synthetic data), plus a 10-step
+  browser check against the live weather service.
 
-1. **Source tables before code.** For each disease: the weather conditions
-   that favour it, the crop stages at risk, and the cultural and chemical
-   measures, each row citing its source (IRRI Rice Knowledge Bank, FAO,
-   national agriculture departments, peer-reviewed papers). Stored as data in
-   the repo, reviewable without reading code.
-2. **Weather** from Open-Meteo (free, no API key) for the scan's location:
-   recent rain, humidity and temperature plus a 7-day forecast, cached.
-3. **Risk notes** on the scan page: "Conditions this week favour blast
-   (humidity above 90%, 25 to 28 °C)", showing the rule and its source.
-4. **Advice ordered by situation:** timing and cultural measures first;
-   chemical names only with a "check local registration" note.
-5. **Charts:** recent and forecast weather against the disease's favourable
-   range; shared outbreaks nearby (from phase 2's map data) over time.
-6. **Review:** someone with agronomy knowledge checks the tables before
-   launch. Until then the risk notes stay labelled as a preview.
+### Phase 4 follow-ups
+
+- 🔴 **Agronomist review** of `data/advice_sources.json`, then set
+  `review_status` to `reviewed`. Until then the advice stays a preview.
+- 🟠 **National sources** next to IRRI (your country's agriculture
+  department), especially for which chemicals are registered.
+- 🟠 **Retire the old seed lists** in `data/disease_db.json` (they are no
+  longer used, but still in the file).
+- 🟠 **Re-check the sources yearly**; the file records the retrieval date.
+- 🔵 **Open-Meteo for a commercial site** needs their paid plan.
+
+### Phase 5 plan (next): personalisation
+
+1. A **field profile**: location (saved once instead of per scan), variety,
+   planting date, and so the current growth stage.
+2. Use the stage in advice: IRRI's "when it matters" quotes become "this
+   matters now" or "later in the season".
+3. **Nearby-outbreak alerts:** tell someone when shared scans of a condition
+   appear within a distance of their field.
+4. **Alert follow-up** (from 2026-11-28): mark an alert as solved or "treated,
+   watching", with the date and what was done.
 
 ---
 

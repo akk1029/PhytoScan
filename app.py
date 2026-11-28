@@ -35,6 +35,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 
+import advice
 import auth
 import community
 import notes
@@ -110,6 +111,7 @@ def create_app(overrides: dict = None, load_models: bool = True) -> Flask:
     app.register_blueprint(auth.bp)
     app.register_blueprint(community.bp)
     app.register_blueprint(notes.bp)
+    app.register_blueprint(advice.bp)
     _register_error_handlers(app)
 
     with app.app_context():
@@ -341,17 +343,11 @@ def _context(user_id: int) -> dict:
     """Food-security figures and this person's detection counts."""
     food_sec = DBHelper.get_food_security("rice") or {}
     annual_loss = food_sec.get("annual_loss_pct") or 30
-    avg_yield = food_sec.get("average_yield_t_ha") or 4.5
     return {
         "food_security": food_sec,
         "stats": {
             # Counts of this person's own diagnoses, not regional prevalence.
             "detections": DBHelper.get_detection_counts("rice", user_id),
-            "yield_data": {
-                "labels": ["Potential Yield", "Average Actual", "With Disease Loss"],
-                "values": [food_sec.get("yield_potential_t_ha") or 10, avg_yield,
-                           round(avg_yield * (1 - annual_loss / 100), 1)],
-            },
             "annual_loss_billion": food_sec.get("annual_loss_billion_usd") or 75,
             "loss_pct": annual_loss,
         },
@@ -359,11 +355,13 @@ def _context(user_id: int) -> dict:
 
 
 def _disease_block(info: dict, confidence: float, affected: float, top3: list) -> dict:
+    # Treatment and prevention come from GET /scans/<id>/advice, which quotes
+    # its sources. The old lists in data/disease_db.json had no source (and
+    # recommended antibiotics for bacterial blight), so they are not served.
     return {
         "name": info["name"], "id": info["disease_id"], "pathogen": info["pathogen"],
         "severity": info["severity"], "confidence": confidence,
         "affected_area_pct": affected, "symptoms": info["symptoms"],
-        "treatment": info["treatment"], "prevention": info["prevention"],
         "color": info["color"], "top3": top3,
     }
 

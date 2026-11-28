@@ -23,7 +23,7 @@ PASSWORD = "correct horse battery"
 def _db_url(tmp_path):
     url = os.environ.get("TEST_DATABASE_URL")
     if url:
-        from config import _database_url
+        from phytoscan.config import _database_url
         return _database_url(url)
     return "sqlite:///" + str(tmp_path / "test.db").replace("\\", "/")
 
@@ -31,10 +31,11 @@ def _db_url(tmp_path):
 @pytest.fixture
 def make_app(tmp_path, monkeypatch):
     """Build an app with test settings; pass overrides per test."""
-    import app as app_module
-    from database.models import Scan, Upload, User, db
+    from phytoscan.factory import create_app
+    from phytoscan.services import diagnosis
+    from phytoscan.database.models import Field, Scan, Upload, User, db
 
-    monkeypatch.setattr(app_module.time, "sleep", lambda *_: None)   # demo classifier delay
+    monkeypatch.setattr(diagnosis.time, "sleep", lambda *_: None)   # demo classifier delay
     created = []
 
     def _make(**overrides):
@@ -52,9 +53,10 @@ def make_app(tmp_path, monkeypatch):
             "WTF_CSRF_ENABLED": False,
             "MAIL_BACKEND": "console",
             "WEATHER_ENABLED": False,       # never call the real weather API from tests
+            "PUSH_ASYNC": False,            # push sending runs inline (to a fake) in tests
         }
         cfg.update(overrides)
-        application = app_module.create_app(overrides=cfg, load_models=False)
+        application = create_app(overrides=cfg, load_models=False)
         created.append(application)
         return application
 
@@ -64,6 +66,7 @@ def make_app(tmp_path, monkeypatch):
     for application in created:
         with application.app_context():
             db.session.query(Scan).delete()
+            db.session.query(Field).delete()          # outbreak checks cascade
             db.session.query(Upload).delete()
             db.session.query(User).delete()
             db.session.commit()

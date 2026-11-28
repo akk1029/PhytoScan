@@ -1,0 +1,33 @@
+<!-- ═══════════════ MAP ═══════════════ -->
+<section class="view" id="view-map">
+  <div class="hero">
+    <div class="hero-label">Map</div>
+    <h2 class="hero-title">Scan locations</h2>
+    <p class="hero-sub">Your located scans, and scans others shared with the community. Shared locations are rounded to about 1 km.</p>
+  </div>
+
+  <div class="panel">
+    <label class="toggle-row" for="loc-toggle">
+      <span class="tr-text">
+        <strong>Add my location to new scans</strong>
+        <em>Asked for only when you run a scan, and saved on that scan. Only you can see it.</em>
+      </span>
+      <input type="checkbox" id="loc-toggle" />
+    </label>
+    <p class="hint" id="loc-status">Location tagging is off.</p>
+  </div>
+
+  <div class="panel">
+    <h3 class="panel-title">Map of scans</h3>
+    <div id="map-canvas"></div>
+    <div class="empty-state" id="map-empty">
+      No scans with a location yet. Turn on tagging above, then scan a leaf.
+    </div>
+    <div class="legend" id="map-legend" hidden>
+      <span><i class="dot mine"></i>Your scans</span>
+      <span><i class="dot others"></i>Shared by others</span>
+      <span id="legend-fields" hidden><i class="dot field"></i>Your fields</span>
+      <span>Colour: <b style="color:#e5484d">high</b> · <b style="color:#e0952a">medium</b> · <b style="color:#1f7a3d">low</b></span>
+    </div>
+  </div>
+</section>

@@ -21,7 +21,7 @@ logger = logging.getLogger('alembic.env')
 
 
 def get_engine():
-    # Flask-SQLAlchemy 3.x (pinned in requirements-deploy.txt)
+    # Flask-SQLAlchemy 3.x (pinned in requirements/deploy.txt)
     return current_app.extensions['migrate'].db.engine
 
 
@@ -98,14 +98,33 @@ def run_migrations_online():
     connectable = get_engine()
 
     with connectable.connect() as connection:
+        # SQLite: batch mode changes a table by copying it and DROPping the
+        # old one. With foreign keys enforced, that DROP cascades and deletes
+        # every row that points at the table (dropping `users` emptied
+        # `scans`). So enforcement is off while migrating, and the schema is
+        # checked afterwards. The pragma only works outside a transaction.
+        sqlite = connection.dialect.name == "sqlite"
+        if sqlite:
+            connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+            connection.commit()
+
         context.configure(
             connection=connection,
             target_metadata=get_metadata(),
             **conf_args
         )
 
-        with context.begin_transaction():
-            context.run_migrations()
+        try:
+            with context.begin_transaction():
+                context.run_migrations()
+        finally:
+            if sqlite:
+                connection.commit()
+                broken = connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+                connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+                connection.commit()
+                if broken:
+                    raise RuntimeError(f"Migration left rows with broken references: {broken[:5]}")
 
 
 if context.is_offline_mode():

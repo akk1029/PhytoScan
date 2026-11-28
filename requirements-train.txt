@@ -1,7 +1,0 @@
-# ── Training only (not needed to run the app) ───────────────────────
-#   pip install -r requirements.txt -r requirements-train.txt
-seaborn==0.13.2
-pandas==2.3.3
-
-# Optional dataset download
-# kaggle>=1.5.0            # needs ~/.kaggle/kaggle.json

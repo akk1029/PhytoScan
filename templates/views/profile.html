@@ -1,0 +1,72 @@
+<!-- ═══════════════ PROFILE ═══════════════ -->
+<section class="view" id="view-profile">
+  <div class="hero">
+    <div class="hero-label">Profile</div>
+    <h2 class="hero-title" id="profile-title">Your account</h2>
+    <p class="hero-sub" id="profile-sub">—</p>
+  </div>
+
+  <div class="tabs" role="tablist" data-tabs="pf" aria-label="Profile sections">
+    <button role="tab" data-tab="account" aria-selected="true">Account</button>
+    <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
+    <button role="tab" data-tab="fields" aria-selected="false">Fields</button>
+    <button role="tab" data-tab="security" aria-selected="false">Security</button>
+    <button role="tab" data-tab="data" aria-selected="false">Your data</button>
+    <button role="tab" data-tab="privacy" aria-selected="false">Privacy</button>
+    <button role="tab" data-tab="about" aria-selected="false">About</button>
+    <button role="tab" data-tab="mod" aria-selected="false" id="tab-mod" hidden>Moderation</button>
+  </div>
+
+  <div data-pane="pf:account">
+    <div class="panel"><h3 class="panel-title">Account</h3><div id="account-panel"></div></div>
+    <div class="panel"><h3 class="panel-title">Role</h3><div id="role-panel"></div></div>
+  </div>
+
+  <div data-pane="pf:settings" hidden>
+    <div class="panel"><h3 class="panel-title">Language and region</h3><div id="region-panel"></div></div>
+    <div class="panel"><h3 class="panel-title">Sharing</h3><div id="sharing-panel"></div></div>
+  </div>
+
+  <div data-pane="pf:fields" hidden>
+    <div class="panel"><h3 class="panel-title">Your fields</h3><div id="fields-panel"></div></div>
+  </div>
+
+  <div data-pane="pf:security" hidden>
+    <div class="panel"><h3 class="panel-title">Security</h3><div id="security-panel"></div></div>
+  </div>
+
+  <div data-pane="pf:data" hidden>
+    <div class="panel">
+      <h3 class="panel-title">Your data</h3>
+      <div id="profile-storage" class="kv-list"></div>
+      <div class="btn-row two">
+        <a class="btn btn-secondary" href="/account/export" download>
+          <i class="ph-bold ph-download-simple" aria-hidden="true"></i>Download my data
+        </a>
+        <button class="btn btn-secondary" onclick="showDeleteAccount()" style="color:var(--red-text)">Delete my account</button>
+      </div>
+      <div id="delete-account-area"></div>
+    </div>
+    <div class="panel" id="blocks-wrap" hidden>
+      <h3 class="panel-title">People you blocked</h3>
+      <div id="blocks-panel"></div>
+    </div>
+  </div>
+
+  <div data-pane="pf:privacy" hidden>
+    <div class="panel">
+      <h3 class="panel-title">Privacy and terms</h3>
+      {% with open_all=False %}{% include "partials/privacy_sections.html" %}{% endwith %}
+    </div>
+  </div>
+
+  <div data-pane="pf:about" hidden>
+    <div class="panel"><h3 class="panel-title">Default model</h3><div id="profile-model" class="kv-list"></div></div>
+    <div class="panel"><h3 class="panel-title">Model comparison</h3><div id="model-comparison"></div></div>
+  </div>
+
+  <div data-pane="pf:mod" hidden>
+    <div class="panel" id="mod-panel-wrap" hidden><h3 class="panel-title">Reported scans</h3><div id="mod-panel"></div></div>
+    <div class="panel" id="admin-panel-wrap" hidden><h3 class="panel-title">Role requests</h3><div id="admin-panel"></div></div>
+  </div>
+</section>

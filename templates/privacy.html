@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Privacy and terms · PhytoScan</title>
+<meta name="description" content="What PhytoScan stores, who can see it, how to delete it, and the limits of its advice." />
+<link rel="icon" href="/static/icons/favicon.svg" type="image/svg+xml" />
+<script src="{{ asset('js/i18n.js') }}"></script>
+<style>
+  :root { --green-900:#0f5226; --green-700:#1b6b34; --green-600:#1f7a3d; --ink:#1c2b22; --ink-2:#3a4a40;
+          --muted:#5e6c63; --border:#e3e8e4; --bg:#f4f6f4; --card:#fff; --amber-tint:#fdf3e1; --amber-text:#7a4b00; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 'Host Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  header { background:var(--green-900); color:#fff; padding:1.25rem 1rem; }
+  header a { color:#fff; text-decoration:none; font-weight:600; }
+  main { max-width:44rem; margin:0 auto; padding:1.5rem 1rem 4rem; }
+  h1 { font-size:1.9rem; line-height:1.2; margin:0.5rem 0 0.25rem; }
+  .updated { color:var(--muted); font-size:0.875rem; margin:0 0 1.5rem; }
+  details.acc { border-bottom:1px solid var(--border); }
+  details.acc > summary { list-style:none; cursor:pointer; display:flex; justify-content:space-between; align-items:center;
+                          gap:1rem; padding:1rem 0; font-weight:600; font-size:1.05rem; }
+  details.acc > summary::-webkit-details-marker { display:none; }
+  details.acc > summary::after { content:'+'; font-weight:400; font-size:1.25rem; color:var(--muted); }
+  details.acc[open] > summary::after { content:'\2212'; }
+  .acc-body { padding:0 0 1rem; }
+  details.acc.warn { background:var(--amber-tint); border:1px solid #f1dcb4; border-radius:8px; padding:0 1rem; margin-bottom:0.5rem; color:var(--amber-text); }
+  ul { margin:0.25rem 0 0; padding-left:1.2rem; }
+  li { margin:0.3rem 0; }
+  p { margin:0.4rem 0; }
+  a { color:var(--green-700); }
+  
+</style>
+</head>
+<body>
+<header><a href="/">← PhytoScan</a></header>
+<main>
+  <h1>Privacy and terms</h1>
+  <p class="updated">Last updated 28 November 2026.</p>
+
+  {% with open_all=True %}{% include "partials/privacy_sections.html" %}{% endwith %}
+</main>
+</body>
+</html>

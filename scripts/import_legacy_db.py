@@ -16,7 +16,7 @@ from datetime import datetime
 
 from sqlalchemy import func, select, text
 
-from database.models import Scan, Upload, db
+from phytoscan.database.models import Scan, Upload, db
 
 
 def _dt(value):

@@ -21,19 +21,19 @@ WORKDIR /app
 
 # TensorFlow 2.10 is the version every model was built with; the CPU build
 # keeps the image smaller and needs no GPU on the host.
-COPY requirements-deploy.txt .
-RUN pip install "tensorflow-cpu==2.10.1" -r requirements-deploy.txt
+COPY requirements/deploy.txt requirements.txt
+RUN pip install "tensorflow-cpu==2.10.1" -r requirements.txt
 
 COPY . .
 
-# Run as an unprivileged user (uid 1000 also suits Hugging Face Spaces).
+# The app runs as an unprivileged user (uid 1000). The entrypoint starts as
+# root only to hand a mounted data volume to that user, then drops to it.
 RUN useradd --create-home --uid 1000 app \
- && mkdir -p static/uploads database \
- && chown -R app:app static/uploads database models/weights
-USER app
+ && mkdir -p static/uploads database storage/photos \
+ && chown -R app:app static/uploads database storage models/weights
 
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=180s --retries=3 \
   CMD python -c "import os,urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\",\"8000\")}/healthz', timeout=4)" || exit 1
 
-ENTRYPOINT ["sh", "scripts/docker-entrypoint.sh"]
+ENTRYPOINT ["sh", "deploy/docker-entrypoint.sh"]

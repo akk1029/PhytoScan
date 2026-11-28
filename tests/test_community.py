@@ -16,14 +16,14 @@ def post_scan(client, data=None, name="leaf.png", **form):
 
 
 def confirm_email(app, email):
-    from database.models import User, db, utcnow
+    from phytoscan.database.models import User, db, utcnow
     with app.app_context():
         db.session.query(User).filter_by(email=email).one().email_verified_at = utcnow()
         db.session.commit()
 
 
 def make_staff(app, email, flag="is_moderator"):
-    from database.models import User, db
+    from phytoscan.database.models import User, db
     with app.app_context():
         setattr(db.session.query(User).filter_by(email=email).one(), flag, True)
         db.session.commit()

@@ -1,0 +1,23 @@
+name: Advice sources
+
+# Monthly reminder: fails when an advice source (IRRI, or a national file)
+# was retrieved more than a year ago. Re-read the pages, update the quotes
+# and the "retrieved" date, then run the advice tests.
+on:
+  schedule:
+    - cron: "0 3 1 * *"
+  workflow_dispatch:
+
+jobs:
+  freshness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - run: pip install -r requirements/deploy.txt
+      - run: flask --app manage check-sources
+        env:
+          ENABLED_MODELS: none
+          ALLOW_MOCK: "true"

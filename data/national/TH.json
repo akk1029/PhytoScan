@@ -1,0 +1,296 @@
+{
+  "_about": {
+    "country": "TH",
+    "name": "Thailand",
+    "language": "th",
+    "retrieved": "2026-11-28",
+    "review_status": "unreviewed",
+    "review_note": "Not yet checked by an agronomist in Thailand.",
+    "translation_note": "The Thai text is quoted from the Rice Department and is authoritative. The English is PhytoScan's translation.",
+    "copyright_note": "Content of the Rice Department (กรมการข้าว), Ministry of Agriculture and Cooperatives. PhytoScan quotes the control steps with a link to each page. Confirm the terms of use before a public launch."
+  },
+  "sources": {
+    "rice_department_rkb": {
+      "publisher": "กรมการข้าว (Rice Department, Thailand)",
+      "title": "Rice Knowledge Bank: โรคข้าวและการป้องกันกำจัด (rice diseases and their control)",
+      "url": "https://rkb.ricethailand.go.th/web/content_page.php?code=A-VIVSO5ZWMG",
+      "pages": "one page per disease, published 7 January 2026"
+    }
+  },
+  "general": [],
+  "diseases": {
+    "leaf_blast": {
+      "local_name": "โรคไหม้",
+      "pathogen_type": "fungal",
+      "source_url": "https://rkb.ricethailand.go.th/web/content_page.php?code=RKUZ3Y85CVWXMTTXWNLNIZW8MWYCO",
+      "published": "2026-01-07",
+      "practices": [
+        {
+          "kind": "variety",
+          "th": "ใช้พันธุ์ค่อนข้างต้านทานโรค ภาคกลาง เช่น สุพรรณบุรี 1 สุพรรณบุรี 60 ปราจีนบุรี 1 พลายงาม ข้าวเจ้าหอมพิษณุโลก 1 ภาคเหนือ และตะวันออกเฉียงเหนือ เช่น ข้าวเจ้าหอมพิษณุโลก 1 สุรินทร์ 1 เหนียวอุบล 2 สันปาตอง 1 หางยี 71 กู้เมืองหลวง ขาวโป่งไคร้ น้ำรู ภาคใต้ เช่น",
+          "en": "Use fairly resistant varieties. Central region: e.g. Suphan Buri 1, Suphan Buri 60, Prachin Buri 1, Phlai Ngam, Khao Jao Hom Phitsanulok 1. North and Northeast: e.g. Khao Jao Hom Phitsanulok 1, Surin 1, Niew Ubon 2, San Pah Tawng 1, Hang Yi 71, Ku Muang Luang, Khao Pong Krai, Nam Ru. (The page lists no southern varieties.)"
+        },
+        {
+          "kind": "fact",
+          "th": "ข้อควรระวัง : ข้าวพันธุ์สุพรรณบุรี 1 สุพรรณบุรี 60 และชัยนาท 1 ที่ปลูกในภาคเหนือตอนล่าง พบว่า แสดงอาการรุนแรงในบางพื้นที่ และบางปี โดยเฉพาะเมื่อสภาพแวดล้อมเอื้ออำนวย เช่น ฝนพรำ หรือหมอก น้ำค้างจัด อากาศเย็น ใส่ปุ๋ยมากเกินความจำเป็น หรือเป็นดินหลังน้ำท่วม",
+          "en": "Caution: Suphan Buri 1, Suphan Buri 60 and Chai Nat 1 grown in the lower North have shown severe symptoms in some areas and years, especially when conditions favour the disease: drizzle or fog, heavy dew, cool weather, more fertiliser than needed, or soil after flooding."
+        },
+        {
+          "kind": "spacing",
+          "th": "หว่านเมล็ดพันธุ์ในอัตราที่เหมาะสม คือ 15-20 กิโลกรัม/ไร่ ควรแบ่งแปลงให้มีการระบายถ่ายเทอากาศดี และไม่ควรใส่ปุ๋ยไนโตรเจนสูงเกินไป ถ้าสูงถึง 50 กิโลกรัม/ไร่ โรคไหม้จะพัฒนาอย่าง รวดเร็ว",
+          "en": "Sow seed at a suitable rate of 15–20 kg per rai. Divide the field so air moves through it, and do not apply too much nitrogen: at 50 kg per rai, blast develops quickly."
+        },
+        {
+          "kind": "seed",
+          "th": "คลุกเมล็ดพันธุ์ด้วยสารป้องกันกำจัดเชื้อรา เช่น ไตรไซคลาโซล (tricyclazone) คาซูกาไมซิน (kasugamycin) คาร์เบนดาซิม (carbendazim) โพรคลอราซ ตามอัตราที่ระบุ",
+          "en": "Treat seed with a fungicide such as tricyclazole, kasugamycin, carbendazim or prochloraz, at the stated rate."
+        },
+        {
+          "kind": "chemical",
+          "th": "ในแหล่งที่เคยมีโรคระบาดและพบแผลโรคไหม้ทั่วไป 5 เปอร์เซ็นต์ ของพื้นที่ใบ (ในภาพรวม พบเฉลี่ย 2-3 แผลต่อใบ) ควรฉีดพ่นสารป้องกันกำจัดเชื้อรา เช่น ไตรไซคลาโซล (tricyclazone) คาซูกาไมซิน (kasugamycin) อีดิเฟนฟอส ไอโซโพรไทโอเลน (isoprothiolane) คาร์เบนดาซิม (carbendazim) ตามอัตราที่ระบุ",
+          "en": "Where the disease has broken out before and blast lesions cover 5% of the leaf area across the field (on average 2–3 lesions per leaf), spray a fungicide such as tricyclazole, kasugamycin, edifenphos, isoprothiolane or carbendazim, at the stated rate."
+        }
+      ],
+      "registered": [
+        {
+          "stage_en": "As listed by the Rice Department",
+          "active_ingredients": [
+            "Tricyclazole",
+            "Kasugamycin",
+            "Carbendazim",
+            "Prochloraz",
+            "Edifenphos",
+            "Isoprothiolane"
+          ],
+          "note_en": "The page spells tricyclazole as \"tricyclazone\"."
+        }
+      ]
+    },
+    "brown_spot": {
+      "local_name": "โรคใบจุดสีน้ำตาล",
+      "pathogen_type": "fungal",
+      "source_url": "https://rkb.ricethailand.go.th/web/content_page.php?code=0R641QI7LNYWP7QP1945JA2PQTCJ8",
+      "published": "2026-01-07",
+      "practices": [
+        {
+          "kind": "variety",
+          "th": "ใช้พันธุ์ต้านทานที่เหมาะสมกับสภาพท้องที่ และโดยเฉพาะพันธุ์ที่มีคุณสมบัติต้านทานโรคใบสีส้ม เช่น ภาคกลางใช้พันธุ์ปทุมธานี 1 ภาคเหนือและภาคตะวันออกเฉียงเหนือ ใช้พันธุ์เหนียวสันป่าตอง และหางยี 71",
+          "en": "Use resistant varieties suited to the area, especially ones also resistant to orange leaf (tungro): Pathum Thani 1 in the Central region; Niew San Pah Tawng and Hang Yi 71 in the North and Northeast."
+        },
+        {
+          "kind": "cultural",
+          "th": "ปรับปรุงดินโดยการไถกลบฟาง หรือเพิ่มความอุดมสมบูรณ์ดินโดยการปลูกพืชปุ๋ยสด หรือปลูกพืชหมุนเวียนเพื่อช่วยลดความรุนแรงของโรค",
+          "en": "Improve the soil by ploughing straw back in, growing green manure, or rotating crops, to reduce the disease."
+        },
+        {
+          "kind": "seed",
+          "th": "คลุกเมล็ดพันธุ์ก่อนปลูกด้วยสารป้องกันกำจัดเชื้อรา เช่น แมนโคเซ็บ หรือคาร์เบนดาซิม+แมนโคเซ็บ อัตรา 3 กรัม / เมล็ด 1 กิโลกรัม",
+          "en": "Before planting, treat seed with a fungicide such as mancozeb, or carbendazim + mancozeb, at 3 g per 1 kg of seed."
+        },
+        {
+          "kind": "nutrients",
+          "th": "ใส่ปุ๋ยโปแตสเซียมคลอไรด์ (0-0-60) อัตรา 5-10 กิโลกรัม / ไร่ ช่วยลดความรุนแรงของโรค",
+          "en": "Apply potassium chloride (0-0-60) at 5–10 kg per rai to reduce the disease."
+        },
+        {
+          "kind": "hygiene",
+          "th": "กำจัดวัชพืชในนา ดูแลแปลงให้สะอาด และใส่ปุ๋ยในอัตราที่เหมาะสม",
+          "en": "Weed the field, keep it clean, and apply fertiliser at suitable rates."
+        },
+        {
+          "kind": "chemical",
+          "th": "ถ้าพบอาการของโรคใบจุดสีน้ำตาลรุนแรงทั่วไป 10 เปอร์เซ็นต์ของพื้นที่ใบในระยะข้าวแตกกอ หรือในระยะที่ต้นข้าวตั้งท้องใกล้ออกรวง เมื่อพบอาการใบจุดสีน้ำตาลที่ใบธงในสภาพฝนตกต่อเนื่อง อาจทำให้เกิดโรคเมล็ดด่าง ควรพ่นด้วยสารป้องกันกำจัดเชื้อรา เช่น คาร์เบนดาซิม แมนโคเซ็บ โพรพิโคนาโซล ทีบูโคโนโซล ครีโซซิม-เมทิล หรือ คาร์เบนดาซิม+แมนโคเซบ ตามอัตราที่ระบุ",
+          "en": "If severe brown spot covers 10% of the leaf area at tillering, or at booting near heading, or appears on the flag leaf during continuous rain (which can lead to dirty panicle), spray a fungicide such as carbendazim, mancozeb, propiconazole, tebuconazole, kresoxim-methyl, or carbendazim + mancozeb, at the stated rate."
+        }
+      ],
+      "registered": [
+        {
+          "stage_en": "As listed by the Rice Department",
+          "active_ingredients": [
+            "Mancozeb",
+            "Carbendazim + Mancozeb",
+            "Carbendazim",
+            "Propiconazole",
+            "Tebuconazole",
+            "Kresoxim-methyl"
+          ]
+        }
+      ]
+    },
+    "narrow_brown_spot": {
+      "local_name": "โรคใบขีดสีน้ำตาล",
+      "pathogen_type": "fungal",
+      "source_url": "https://rkb.ricethailand.go.th/web/content_page.php?code=Z2QBVKKW88DRLAWN996HMKK89RNBB",
+      "published": "2026-01-07",
+      "practices": [
+        {
+          "kind": "nutrients",
+          "th": "ใช้ปุ๋ยโปแตสเซียมคลอไรด์ (0-0-60) อัตรา 5-10 กิโลกรัมต่อไร่ สามารถช่วยลดความรุนแรงของโรคได้",
+          "en": "Potassium chloride (0-0-60) at 5–10 kg per rai can reduce the disease."
+        },
+        {
+          "kind": "chemical",
+          "th": "ถ้าพบโรคระบาดของโรครุนแรงในระยะแตกกอ ให้ฉีดพ่นด้วยสารป้องกันกำจัดเชื้อรา เช่น คาร์เบ็นดาซิม เนื่องจากเชื้อสาเหตุทำให้เกิดโรคเมล็ดด่าง",
+          "en": "If a severe outbreak appears at tillering, spray a fungicide such as carbendazim, because the pathogen also causes dirty panicle."
+        }
+      ],
+      "registered": [
+        {
+          "stage_en": "As listed by the Rice Department",
+          "active_ingredients": [
+            "Carbendazim"
+          ]
+        }
+      ]
+    },
+    "leaf_scald": {
+      "local_name": "โรคใบวงสีน้ำตาล",
+      "pathogen_type": "fungal",
+      "source_url": "https://rkb.ricethailand.go.th/web/content_page.php?code=FZ9WJTV4HRQ4TUNJ5MSFLNTXF9OLN",
+      "published": "2026-01-07",
+      "practices": [
+        {
+          "kind": "variety",
+          "th": "ใช้พันธุ์ข้าวต้านทาน เช่น ในภาคตะวันออกเฉียงเหนือใช้ หางยี 71",
+          "en": "Use resistant varieties, e.g. Hang Yi 71 in the Northeast."
+        },
+        {
+          "kind": "hygiene",
+          "th": "กำจัดพืชอาศัยของเชื้อราสาเหตุโรค",
+          "en": "Remove the plants that host the fungus."
+        },
+        {
+          "kind": "chemical",
+          "th": "ในแหล่งที่เคยมีโรคระบาด หรือพบแผลลักษณะอาการดังที่กล่าวข้างต้นบนใบข้าวจำนวนมาก ในระยะข้าวแตกกอ ควรฉีดพ่นสารป้องกันกำจัดโรคพืช เช่น ไธโอฟาเนทเมทิล โพรพิโคนาโซล ตามอัตราที่ระบุ",
+          "en": "Where the disease has broken out before, or many leaves show these lesions at tillering, spray a fungicide such as thiophanate-methyl or propiconazole, at the stated rate."
+        }
+      ],
+      "registered": [
+        {
+          "stage_en": "As listed by the Rice Department",
+          "active_ingredients": [
+            "Thiophanate-methyl",
+            "Propiconazole"
+          ]
+        }
+      ]
+    },
+    "sheath_blight": {
+      "local_name": "โรคกาบใบแห้ง",
+      "pathogen_type": "fungal",
+      "source_url": "https://rkb.ricethailand.go.th/web/content_page.php?code=RAOIJBTJGHM7MF6DWLWIPK1XTJ30Y",
+      "published": "2026-01-07",
+      "practices": [
+        {
+          "kind": "hygiene",
+          "th": "หลังเก็บเกี่ยวข้าว และเริ่มฤดูใหม่ ควรพลิกไถหน้าดินตากแดด เพื่อทำลายเม็ดขยายพันธุ์ (Fruiting body) ของเชื้อราสาเหตุโรค",
+          "en": "After harvest and before the new season, plough the topsoil over and let the sun dry it, to destroy the fungus's survival bodies."
+        },
+        {
+          "kind": "hygiene",
+          "th": "กำจัดวัชพืชตามคันนาและแหล่งน้ำ เพื่อเพื่อทำลายพืชอาศัยของเชื้อราสาเหตุโรค",
+          "en": "Clear weeds along bunds and water channels, to destroy plants that host the fungus."
+        },
+        {
+          "kind": "biological",
+          "th": "ใช้ชีวภัณฑ์บาซิลลัส ซับทิลิส ( Bacillus subtilis , เชื้อแบคทีเรียปฏิปักษ์) ในอัตราที่ระบุ",
+          "en": "Use the biological product Bacillus subtilis (an antagonistic bacterium) at the stated rate."
+        },
+        {
+          "kind": "chemical",
+          "th": "ใช้สารป้องกันกำจัดเชื้อรา เช่น โพรพิโคนาโซล เพนไซคูรอน (25%ดับบลิวพี) ตามอัตราที่ระบุโดยพ่นสารป้องกันกำจัดเชื้อรานี้ในบริเวณที่เริ่มพบโรคระบาด ไม่จำเป็นต้องพ่นทั้งแปลง เพราะโรคกาบใบแห้งจะเกิดเป็นหย่อม",
+          "en": "Use a fungicide such as propiconazole or pencycuron (25% WP) at the stated rate, sprayed where the outbreak starts. There is no need to spray the whole field: sheath blight occurs in patches."
+        }
+      ],
+      "registered": [
+        {
+          "stage_en": "As listed by the Rice Department",
+          "active_ingredients": [
+            "Propiconazole",
+            "Pencycuron",
+            "Bacillus subtilis (biological)"
+          ]
+        }
+      ]
+    },
+    "bacterial_leaf_blight": {
+      "local_name": "โรคขอบใบแห้ง",
+      "pathogen_type": "bacterial",
+      "source_url": "https://rkb.ricethailand.go.th/web/content_page.php?code=2L33OEI25IVZ1V788VRJ3LP8DH678",
+      "published": "2026-01-07",
+      "practices": [
+        {
+          "kind": "variety",
+          "th": "ใช้พันธุ์ข้าวที่ต้านทาน เช่น พันธุ์สุพรรณบุรี 60 สุพรรณบุรี 90 สุพรรณบุรี 1 สุพรรณบุรี 2 กข7 และ กข23",
+          "en": "Use resistant varieties such as Suphan Buri 60, Suphan Buri 90, Suphan Buri 1, Suphan Buri 2, RD7 and RD23."
+        },
+        {
+          "kind": "nutrients",
+          "th": "ในดินที่อุดมสมบูรณ์ไม่ควรใส่ปุ๋ยไนโตรเจนมาก",
+          "en": "On fertile soil, do not apply much nitrogen."
+        },
+        {
+          "kind": "water",
+          "th": "ไม่ควรระบายน้ำจากแปลงที่เป็นโรคไปสู่แปลงอื่น",
+          "en": "Do not drain water from a diseased field into other fields."
+        },
+        {
+          "kind": "chemical",
+          "th": "ควรเฝ้าระวังการเกิดโรคถ้าปลูกข้าวพันธุ์ที่อ่อนแอต่อโรคนี้ เช่น พันธุ์ขาวดอกมะลิ 105 กข6 เหนียวสันป่าตอง พิษณุโลก 2 ชัยนาท 1 เมื่อเริ่มพบอาการของโรคบนใบข้าว ให้ใช้สารป้องกันกำจัดโรคพืช เช่น ไอโซโพรไทโอเลน คอปเปอร์ไฮดรอกไซด์ เสตร็พโตมัยซินซัลเฟต+ออกซีเตทตราไซคลินไฮโดรคลอร์ไรด์ ไตรเบซิคคอปเปอร์ซัลเฟต",
+          "en": "Watch closely if you grow susceptible varieties such as Khao Dawk Mali 105, RD6, Niew San Pah Tawng, Phitsanulok 2 or Chai Nat 1. When symptoms first appear on the leaves, use a product such as isoprothiolane, copper hydroxide, streptomycin sulphate + oxytetracycline hydrochloride, or tribasic copper sulphate."
+        }
+      ],
+      "registered": [
+        {
+          "stage_en": "As listed by the Rice Department",
+          "active_ingredients": [
+            "Isoprothiolane",
+            "Copper hydroxide",
+            "Streptomycin sulphate + Oxytetracycline hydrochloride",
+            "Tribasic copper sulphate"
+          ],
+          "note_en": "This list includes antibiotics (streptomycin, oxytetracycline). IRRI's fact sheet does not list antibiotics for bacterial blight."
+        }
+      ]
+    },
+    "tungro": {
+      "local_name": "โรคใบสีส้ม (tungro)",
+      "pathogen_type": "viral",
+      "source_url": "https://rkb.ricethailand.go.th/web/content_page.php?code=FKCKBKY37BALIXXTP1XSJC96MOBBC",
+      "published": "2026-01-07",
+      "practices": [
+        {
+          "kind": "variety",
+          "th": "ใช้พันธุ์ข้าวต้านทานแมลงเพลี้ยจักจั่นสีเขียว เช่น กข1 กข3",
+          "en": "Use varieties resistant to the green leafhopper, such as RD1 and RD3."
+        },
+        {
+          "kind": "hygiene",
+          "th": "กำจัดวัชพืช และพืชอาศัยของเชื้อไวรัสและแมลงพาหะนำโรค",
+          "en": "Remove weeds and plants that host the virus and the insect that carries it."
+        },
+        {
+          "kind": "chemical",
+          "th": "ใช้สารป้องกันกำจัดแมลงพาหะ ได้แก่ ใช้สารฆ่าแมลงในระยะที่แมลงเป็นตัวอ่อน เช่น ไดโนทีฟูเรน หรือ บูโพรเฟซิน หรือ อีโทเฟนพรอกซ์ ไม่ควรใช้สารฆ่าแมลงผสมกันหลายๆ ชนิด หรือใช้สารฆ่าแมลงผสมสารกำจัดโรคพืชหรือสารกำจัดวัชพืช เพราะอาจทำให้ประสิทธิภาพของสารฆ่าแมลงลดลง",
+          "en": "Control the insect that carries it: spray while the insects are nymphs, with an insecticide such as dinotefuran, buprofezin or etofenprox. Do not mix several insecticides, or insecticides with fungicides or herbicides, as it can make the insecticide less effective."
+        },
+        {
+          "kind": "chemical",
+          "th": "ไม่ใช้สารกลุ่มไพรีทรอยด์สังเคราะห์ เช่น ไซเพอร์มิทริน ไซฮาโลทริน เดลต้ามิทริน",
+          "en": "Do not use synthetic pyrethroids such as cypermethrin, cyhalothrin or deltamethrin."
+        }
+      ],
+      "registered": [
+        {
+          "stage_en": "As listed by the Rice Department",
+          "active_ingredients": [
+            "Dinotefuran",
+            "Buprofezin",
+            "Etofenprox (insecticides, for the leafhopper)"
+          ],
+          "note_en": "No product controls the virus; these are for the green leafhopper that carries it."
+        }
+      ]
+    }
+  }
+}

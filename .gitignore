@@ -66,3 +66,6 @@ desktop.ini
 
 # ── Kept scan photos and heatmaps (personal data) ──
 storage/
+
+# Development push key (generated)
+database/vapid_dev.key

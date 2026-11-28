@@ -1,0 +1,174 @@
+<!-- ═══════════════ SCAN ═══════════════ -->
+<section class="view active" id="view-detect">
+<div class="hero">
+  <div class="hero-label">Scan</div>
+  <h2 class="hero-title">Check a rice leaf for disease</h2>
+  <p class="hero-sub">Upload a close-up of one leaf. You get the likely condition out of 10, where the model looked, and what to do next.</p>
+</div>
+
+<!-- 1. Photo  2. Model  3. Analyze: the order a user works in -->
+<div class="panel" id="upload-panel">
+  <h3 class="panel-title">Leaf photo</h3>
+
+  <div id="drop-zone" role="button" tabindex="0" aria-label="Choose a leaf photo"
+       onclick="document.getElementById('file-input').click()"
+       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
+    <span class="drop-icon"><i class="ph-bold ph-camera" aria-hidden="true"></i></span>
+    <p class="drop-label"><span class="drop-cta">Choose a photo</span> or drag it here</p>
+    <p class="drop-formats">JPG, PNG or WEBP, up to 16 MB</p>
+  </div>
+  <input type="file" id="file-input" accept=".jpg,.jpeg,.png,.webp" />
+
+  <div class="guides" id="guides">
+    <ul>
+      <li><span class="ok"><i class="ph-bold ph-check" aria-hidden="true"></i></span>One leaf, plain background</li>
+      <li><span class="ok"><i class="ph-bold ph-check" aria-hidden="true"></i></span>Even light, no glare</li>
+      <li><span class="ok"><i class="ph-bold ph-check" aria-hidden="true"></i></span>Affected area in focus</li>
+      <li><span class="no"><i class="ph-bold ph-x" aria-hidden="true"></i></span>No blurry photos</li>
+    </ul>
+  </div>
+
+  <div id="preview-container">
+    <img id="preview-img" src="" alt="Selected leaf photo" />
+    <div class="preview-meta">
+      <span id="preview-filename">—</span>
+      <button class="btn-text" onclick="document.getElementById('file-input').click()">Change</button>
+      <button class="btn-text danger" onclick="clearImage()">Remove</button>
+    </div>
+  </div>
+
+  <div id="model-panel" style="display:none">
+    <label class="field-label" for="model-select">Model</label>
+    <div class="select-wrap"><select id="model-select"></select></div>
+    <p class="model-meta" id="model-meta"></p>
+    <p class="hint" id="model-hint"></p>
+  </div>
+
+  <div id="field-pick" hidden>
+    <label class="field-label" for="field-select">Field</label>
+    <div class="select-wrap"><select id="field-select" onchange="rememberField(this.value)"></select></div>
+    <p class="hint">Advice then uses your field's growth stage and location.</p>
+  </div>
+
+  <button id="analyze-btn" class="btn btn-primary" disabled onclick="runAnalysis()">
+    <span id="btn-text">Analyze leaf</span>
+  </button>
+
+  <p class="form-error" id="analyze-error" role="alert" hidden></p>
+
+  <div id="spinner-wrap" class="spinner-wrap" role="status">
+    <div class="spinner"></div>
+    <p class="spinner-text">Analyzing the leaf…</p>
+  </div>
+</div>
+
+<!-- ─────────────── RESULTS (most important first) ─────────────── -->
+<div id="results-section">
+  <div id="alert-banner"></div>
+
+  <div class="tabs sticky" role="tablist" data-tabs="res" aria-label="Result sections">
+    <button role="tab" data-tab="diag" aria-selected="true">Diagnosis</button>
+    <button role="tab" data-tab="todo" aria-selected="false">What to do</button>
+    <button role="tab" data-tab="wx" aria-selected="false">Weather</button>
+    <button role="tab" data-tab="more" aria-selected="false">More</button>
+  </div>
+
+  <div data-pane="res:diag">
+  <div id="result-share" class="panel share-row"></div>
+  <div id="diagnosis-card">
+    <div class="diagnosis-header" id="diag-header">
+      <div>
+        <span id="severity-badge" class="severity-badge"></span>
+        <div class="diagnosis-name" id="diag-name">—</div>
+        <div class="diagnosis-pathogen" id="diag-pathogen">—</div>
+      </div>
+      <div class="confidence-strip">
+        <div class="confidence-num" id="conf-num">—%</div>
+        <div class="confidence-label">Confidence</div>
+      </div>
+    </div>
+    <div class="diagnosis-body">
+      <div>
+        <div class="sub-label">Symptoms</div>
+        <div class="symptoms-box" id="diag-symptoms"></div>
+      </div>
+      <div>
+        <div class="meter-label"><span>Estimated affected area</span><span id="affected-pct">0%</span></div>
+        <div class="meter-track"><div class="meter-fill" id="meter-fill" style="width:0%"></div></div>
+      </div>
+      <div>
+        <div class="sub-label">Top 3 predictions</div>
+        <div class="top3-list" id="top3-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <h3 class="section-title">Where the model looked</h3>
+  <div class="panel">
+    <div class="explain-grid">
+      <div>
+        <div class="explain-img-label">Your photo</div>
+        <div class="explain-img-wrap"><img id="explain-original" src="" alt="Your leaf photo" /></div>
+      </div>
+      <div>
+        <div class="explain-img-label">Grad-CAM heatmap</div>
+        <div class="explain-img-wrap"><img id="explain-gradcam" src="" alt="Grad-CAM heatmap over the leaf" /></div>
+      </div>
+    </div>
+    <p class="explain-note" id="explain-note">Warmer areas influenced the diagnosis most.</p>
+  </div>
+
+  <h3 class="section-title">Reliability</h3>
+  <div class="panel">
+    <div class="transparency-grid">
+      <div class="transparency-item">
+        <div class="t-label">Rice similarity</div>
+        <div class="t-value" id="t-rice-score">—</div>
+        <div class="t-desc">How rice-like the photo looks to the model. Higher is better.</div>
+      </div>
+      <div class="transparency-item">
+        <div class="t-label">Model</div>
+        <div class="t-value" id="t-source">—</div>
+        <div class="t-desc">The model that made this diagnosis.</div>
+      </div>
+      <div class="transparency-item">
+        <div class="t-label">Lead over 2nd guess</div>
+        <div class="t-value" id="t-margin">—</div>
+        <div class="t-desc">A wider lead means a clearer result.</div>
+      </div>
+    </div>
+  </div>
+
+  </div><!-- /res:diag -->
+  <div data-pane="res:todo" hidden><div id="result-advice"></div></div>
+  <div data-pane="res:wx" hidden><div id="result-advice-risk"></div></div>
+  <div data-pane="res:more" hidden>
+    <h3 class="section-title">Rice and food security</h3>
+    <div class="food-sec-grid" id="food-sec-stats"></div>
+  </div>
+
+  <div class="btn-row two result-actions">
+    <button class="btn btn-primary" onclick="scanAnother()">
+      <i class="ph-bold ph-scan" aria-hidden="true"></i>Scan another leaf
+    </button>
+    <button class="btn btn-secondary" id="try-model-btn" onclick="tryAnotherModel()">Try another model</button>
+  </div>
+</div><!-- /results-section -->
+
+<!-- Reference, least urgent: last -->
+<div class="panel" style="margin-top:1.75rem">
+  <h3 class="panel-title">Detectable conditions</h3>
+  <div class="disease-grid">
+    <div class="disease-chip healthy"><div class="chip-name">Healthy</div><div class="chip-label" style="font-style:normal">No disease</div></div>
+    <div class="disease-chip"><div class="chip-name">Bacterial leaf blight</div><div class="chip-label">Xanthomonas oryzae</div></div>
+    <div class="disease-chip"><div class="chip-name">Brown spot</div><div class="chip-label">Bipolaris oryzae</div></div>
+    <div class="disease-chip"><div class="chip-name">Leaf blast</div><div class="chip-label">Magnaporthe oryzae</div></div>
+    <div class="disease-chip"><div class="chip-name">Leaf scald</div><div class="chip-label">Microdochium oryzae</div></div>
+    <div class="disease-chip"><div class="chip-name">Narrow brown spot</div><div class="chip-label">Cercospora janseana</div></div>
+    <div class="disease-chip"><div class="chip-name">Neck blast</div><div class="chip-label">Magnaporthe oryzae</div></div>
+    <div class="disease-chip"><div class="chip-name">Rice hispa</div><div class="chip-label">Dicladispa armigera</div></div>
+    <div class="disease-chip"><div class="chip-name">Sheath blight</div><div class="chip-label">Rhizoctonia solani</div></div>
+    <div class="disease-chip"><div class="chip-name">Tungro</div><div class="chip-label" style="font-style:normal">RTSV and RTBV viruses</div></div>
+  </div>
+</div>
+</section>

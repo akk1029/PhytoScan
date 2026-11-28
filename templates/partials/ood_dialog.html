@@ -1,0 +1,30 @@
+<!-- Not-a-rice-leaf dialog -->
+<div class="ood-overlay" id="ood-overlay" role="dialog" aria-modal="true" aria-labelledby="ood-title">
+  <div class="ood-card">
+    <span class="ood-icon"><i class="ph-bold ph-prohibit" aria-hidden="true"></i></span>
+    <h2 class="ood-title" id="ood-title">This doesn't look like a rice leaf</h2>
+    <p class="ood-msg" id="ood-message">This doesn't look like a rice leaf.</p>
+    <div class="ood-score-bar">
+      <span>Rice similarity</span>
+      <div class="ood-score-track">
+        <div class="ood-score-fill" id="ood-score-fill" style="width:0%"></div>
+      </div>
+      <span id="ood-score-text">0/100</span>
+    </div>
+    <div class="ood-tips">
+      <p>For a better result</p>
+      <ul>
+        <li>Fill the frame with one rice leaf.</li>
+        <li>Use even light without harsh shadows.</li>
+        <li>Hold the camera close and steady.</li>
+        <li>Other crops are rejected: the models know rice only.</li>
+      </ul>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="chooseAnotherPhoto()">
+        <i class="ph-bold ph-image" aria-hidden="true"></i>Choose another photo
+      </button>
+      <button class="btn btn-secondary" onclick="dismissOOD()">Close</button>
+    </div>
+  </div>
+</div>

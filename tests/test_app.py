@@ -57,7 +57,7 @@ def test_same_photo_twice_is_stored_once(client, leaf_png, app):
     a = post_scan(client, leaf_png).get_json()
     b = post_scan(client, leaf_png).get_json()
     assert a["scan_id"] != b["scan_id"]
-    from database.models import Upload, db
+    from phytoscan.database.models import Upload, db
     with app.app_context():
         assert db.session.query(Upload).count() == 1
 
@@ -102,7 +102,7 @@ def test_no_fake_diagnosis_when_demo_is_off(make_app, leaf_png):
     r = post_scan(client, leaf_png)
     assert r.status_code == 503
     assert r.get_json()["error"] == "model_unavailable"
-    from database.models import Upload, db
+    from phytoscan.database.models import Upload, db
     with app.app_context():
         assert db.session.query(Upload).count() == 0          # nothing kept
 
@@ -194,13 +194,13 @@ def test_production_refuses_default_secret_key(make_app):
 def test_reference_data_seeded_once(make_app):
     app = make_app()
     make_app()                                  # second startup must not duplicate rows
-    from database.models import Disease, db
+    from phytoscan.database.models import Disease, db
     with app.app_context():
         assert db.session.query(Disease).filter_by(crop="rice").count() == 10
 
 
 def test_database_url_normalisation():
-    from config import _database_url
+    from phytoscan.config import _database_url
     assert _database_url("postgres://u:p@h/db") == "postgresql+psycopg://u:p@h/db"
     assert _database_url("postgresql://u:p@h/db") == "postgresql+psycopg://u:p@h/db"
     assert _database_url(None).startswith("sqlite:///")

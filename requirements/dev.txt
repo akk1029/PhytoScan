@@ -1,0 +1,10 @@
+# ── Local development ──────────────────────────────────────────────
+#   pip install -r requirements/dev.txt
+#
+# The pinned runtime set, plus TensorFlow 2.10 (the last release with
+# native Windows GPU support, and the version every model was built with).
+-r deploy.txt
+tensorflow>=2.10,<2.11
+
+# Tests
+pytest==8.4.2

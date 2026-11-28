@@ -1,0 +1,119 @@
+{
+  "_about": {
+    "country": "MY",
+    "name": "Malaysia",
+    "language": "ms",
+    "retrieved": "2026-11-28",
+    "review_status": "unreviewed",
+    "review_note": "Not yet checked by an agronomist in Malaysia.",
+    "translation_note": "The Malay text is quoted from the source and is authoritative. The English is PhytoScan's translation.",
+    "copyright_note": "© Jabatan Pertanian Malaysia, all rights reserved; reproduction needs the Director-General's written permission. PhytoScan keeps to facts (active ingredients, thresholds) and short quotes with a citation. Ask DOA for permission before a public launch."
+  },
+  "sources": {
+    "doa_rice_check_2022": {
+      "publisher": "Jabatan Pertanian Malaysia (Department of Agriculture)",
+      "title": "Rice Check Padi, first edition 2022 (ISBN 978-983-047-315-4)",
+      "url": "https://www.doa.gov.my/doa/resources/aktiviti_sumber/sumber_awam/penerbitan/pakej_teknologi/padi/rice_check_padi_2022.pdf",
+      "pages": "48–52"
+    }
+  },
+  "general": [
+    {"id": "seed", "kind": "seed", "applies_to": "all",
+     "ms": "Menggunakan biji benih bebas penyakit pada kadar yang disyorkan.",
+     "en": "Use disease-free seed at the recommended rate."},
+    {"id": "seed_treatment", "kind": "chemical", "applies_to": "fungal",
+     "ms": "Menjalankan rawatan biji benih menggunakan racun kulat (contoh Benomyl, Captan, atau Thiram) bagi mencegah penyakit yang disebabkan oleh kulat terutamanya penyakit bawaan biji benih (seed borne).",
+     "en": "Treat seed with a fungicide (for example Benomyl, Captan or Thiram) to prevent fungal diseases, especially seed-borne ones."},
+    {"id": "residue", "kind": "hygiene", "applies_to": "all",
+     "ms": "Mengurus sisa tanaman dengan memotong tunggul padi dan membakar jerami bagi memusnahkan sumber patogen.",
+     "en": "Manage crop residue by cutting the rice stubble and burning the straw, to destroy sources of the pathogen."},
+    {"id": "weeds", "kind": "hygiene", "applies_to": "all",
+     "ms": "Menjaga kebersihan kawasan sawah daripada rumpai yang boleh menjadi perumah sekunder/ sementara kepada perosak.",
+     "en": "Keep the field clear of weeds that can be secondary or temporary hosts for pests."},
+    {"id": "nitrogen", "kind": "nutrients", "applies_to": "all",
+     "ms": "Menjalankan pembajaan berperingkat mengikut umur tanaman dan elakkan menggunakan baja Nitrogen berlebihan.",
+     "en": "Apply fertiliser in stages by crop age, and avoid too much nitrogen."},
+    {"id": "silica", "kind": "nutrients", "applies_to": "all",
+     "ms": "Penggunaan baja berunsurkan silika dapat mengurangkan kejadian penyakit terutamanya jangkitan penyakit oleh bakteria.",
+     "en": "Silica-based fertiliser can reduce disease, especially bacterial infections."},
+    {"id": "monitor", "kind": "cultural", "applies_to": "all",
+     "ms": "Sentiasa menjalankan pengawasan serangan penyakit.",
+     "en": "Watch the crop for disease at all times."},
+    {"id": "fungicide_rotation", "kind": "chemical", "applies_to": "fungal",
+     "ms": "Kawalan secara kimia bagi penyakit yang disebabkan oleh patogen kulat boleh dilakukan apabila terdapat simptom dan tanda serangan. Adalah disyorkan semburan racun kulat sistemik diselang-seli dengan racun kulat sentuh dalam jangkamasa 7 – 10 hari mengikut kadar yang disyorkan pada label supaya patogen tidak rintang kepada racun tersebut.",
+     "en": "Chemical control of fungal diseases can start once there are symptoms and signs of attack. Alternate a systemic fungicide with a contact fungicide every 7–10 days, at the rate on the label, so the pathogen does not become resistant."},
+    {"id": "blast_prevention", "kind": "chemical", "applies_to": ["leaf_blast", "neck_blast"],
+     "ms": "Sekiranya menanam varieti padi rentan, lakukan semburan racun kulat sebagai kawalan pencegahan bagi penyakit Karah Daun/ Tangkai.",
+     "en": "If you grow a susceptible variety, spray fungicide as prevention against leaf and neck blast."}
+  ],
+  "diseases": {
+    "leaf_blast": {
+      "local_name": "Karah daun", "pathogen_type": "fungal",
+      "registered": [{"stage_ms": "Semaian, beranak aktif", "stage_en": "Seedling to active tillering",
+        "active_ingredients": ["Tricyclazole", "Isoprothiolane", "Ferimzone", "Kasugamycin", "Thiophanate-methyl",
+          "Mancozeb + Carbendazim", "Carbendazim", "Azoxystrobin", "Azoxystrobin + Difenoconazole",
+          "Cymoxanil + Zineb + Copper oxychloride", "Pyraclostrobin", "Picoxystrobin + Cyproconazole",
+          "Trifloxystrobin + Tebuconazole"],
+        "note_en": "DOA's table prints \"Definoconazole\"; the active ingredient is difenoconazole."}]
+    },
+    "neck_blast": {
+      "local_name": "Karah tangkai", "pathogen_type": "fungal",
+      "registered": [{"stage_ms": "Terbit hingga matang", "stage_en": "Heading to maturity",
+        "active_ingredients": ["Tricyclazole", "Isoprothiolane", "Ferimzone", "Kasugamycin", "Thiophanate-methyl",
+          "Mancozeb + Carbendazim", "Carbendazim", "Azoxystrobin", "Azoxystrobin + Difenoconazole",
+          "Cymoxanil + Zineb + Copper oxychloride", "Pyraclostrobin", "Picoxystrobin + Cyproconazole",
+          "Trifloxystrobin + Tebuconazole"],
+        "note_en": "DOA's table prints \"Definoconazole\"; the active ingredient is difenoconazole."}]
+    },
+    "bacterial_leaf_blight": {
+      "local_name": "Hawar daun bakteria", "pathogen_type": "bacterial",
+      "registered": [
+        {"stage_ms": "Semaian, beranak aktif", "stage_en": "Seedling to active tillering",
+         "active_ingredients": ["Tribasic copper sulphate", "Copper sulphate pentahydrate"]},
+        {"stage_ms": "Beranak maksimum hingga bunting", "stage_en": "Maximum tillering to booting",
+         "active_ingredients": [],
+         "ms": "Tiada pengesyoran racun berdaftar untuk penyakit ini bagi tanaman padi",
+         "en": "No registered pesticide is recommended for this disease on rice."}
+      ]
+    },
+    "sheath_blight": {
+      "local_name": "Hawar seludang", "pathogen_type": "fungal",
+      "registered": [{"stage_ms": "Beranak maksimum hingga bunting", "stage_en": "Maximum tillering to booting",
+        "active_ingredients": ["Difenoconazole", "Propineb", "Tebuconazole", "Pencycuron", "Propiconazole",
+          "Carbendazim", "Picoxystrobin + Cyproconazole", "Iprodione", "Epoxiconazole", "Flutolanil",
+          "Hexaconazole"]}]
+    },
+    "narrow_brown_spot": {
+      "local_name": "Bintik perang tirus", "pathogen_type": "fungal",
+      "registered": [{"stage_ms": "Terbit hingga matang", "stage_en": "Heading to maturity",
+        "active_ingredients": ["Propiconazole", "Carbendazim", "Benomyl", "Picoxystrobin + Cyproconazole"]}]
+    },
+    "brown_spot": {
+      "local_name": "Bintik perang", "pathogen_type": "fungal",
+      "registered": [{"stage_ms": "Terbit hingga matang", "stage_en": "Heading to maturity",
+        "active_ingredients": ["Propiconazole", "Difenoconazole", "Mancozeb + Carbendazim",
+          "Copper sulphate pentahydrate", "Azoxystrobin + Difenoconazole", "Tebuconazole", "Iprodione",
+          "Picoxystrobin + Cyproconazole", "Isotianil + Trifloxystrobin"]}]
+    },
+    "tungro": {
+      "local_name": "Penyakit merah virus (PMV/Tungro)", "pathogen_type": "viral",
+      "registered": [{"stage_ms": "Semaian, beranak aktif", "stage_en": "Seedling to active tillering",
+        "active_ingredients": [],
+        "ms": "Tiada racun untuk mengawal patogen virus.",
+        "en": "No pesticide controls the virus itself."}],
+      "vector": {
+        "name_ms": "Bena hijau (Nephotettix sp.)", "name_en": "Green leafhopper (Nephotettix sp.)",
+        "ms": "Kemerebakkan penyakit boleh dikurangkan dengan mengawal vektor benah hijau (Nephotettix spp.) dengan semburan racun serangga seperti Malathion, Dimethoate, Cartap hydrochloride, Imidacloprid, Carbaryl, Buprofezin dan Fenobucarb.",
+        "en": "Spread can be reduced by controlling the green leafhopper vector (Nephotettix spp.) with insecticides such as Malathion, Dimethoate, Cartap hydrochloride, Imidacloprid, Carbaryl, Buprofezin and Fenobucarb.",
+        "threshold": {
+          "tungro_free_area": {"ms": "5 dewasa/25 sauk", "en": "5 adults per 25 sweeps", "adults": 5},
+          "tungro_area": {"ms": "1 dewasa/ 25 sauk", "en": "1 adult per 25 sweeps", "adults": 1},
+          "net_ms": "Diameter jaring penyauk serangga 35 cm.",
+          "net_en": "Sweep net 35 cm across."
+        },
+        "timing_ms": "Elakkan menyembur racun serangga sebelum 40 HLT kecuali serangan telah mencapai Tahap Ambang Ekonomi (ETL).",
+        "timing_en": "Avoid spraying insecticide before 40 days after sowing unless the attack has reached the action threshold (ETL)."
+      }
+    }
+  }
+}

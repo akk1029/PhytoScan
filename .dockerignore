@@ -31,3 +31,14 @@ models/weights/*.h5
 
 # Kept scan photos and heatmaps (personal data)
 storage
+database/vapid_dev.key
+
+# Not needed to serve the app
+training
+docs
+
+# ResNet50 is off in production (its rice check is leaky); keep its 170 MB out of the image
+models/weights/rice_resnet50*
+
+# Local secrets
+*.local.env

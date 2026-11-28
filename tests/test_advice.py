@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def set_disease(app, scan_id, disease_id):
     """The demo classifier picks a random disease; tests need a known one."""
-    from database.models import Scan, db
+    from phytoscan.database.models import Scan, db
     with app.app_context():
         s = db.session.get(Scan, scan_id)
         s.disease_id = disease_id
@@ -39,7 +39,7 @@ def fake_weather(temp=30.0, rh=80.0, rain=2.0):
 @pytest.fixture
 def weather_calls(monkeypatch):
     """Replace the network call; record the coordinates it was asked for."""
-    import weather
+    from phytoscan.services import weather
     weather._cache.clear()
     calls = []
     state = {"data": fake_weather(), "fail": False}
@@ -157,6 +157,8 @@ def test_tungro_is_not_weather_driven(client, app):
     set_disease(app, sid, "tungro")
     a = client.get(f"/scans/{sid}/advice").get_json()
     assert a["weather_note"] == "not_weather_driven" and "leafhopper" in a["no_weather_note"]
+    # No weather comparison, but the location still counts nearby cases (virus sources).
+    assert a["weather"] is None and a["nearby"] == {"count": 0, "radius_km": 25, "days": 30}
 
 
 def test_healthy_scan_has_no_disease_advice(client, app):

@@ -1,0 +1,51 @@
+<!-- ═══════════════ HOME ═══════════════ -->
+<section class="view" id="view-home">
+  <div class="hero">
+    <div class="hero-label">Overview</div>
+    <h2 class="hero-title" id="home-title">Your scans</h2>
+    <p class="hero-sub" id="home-sub">Every scan you saved, newest first. Open one to see its photo and advice again.</p>
+  </div>
+
+  <button class="btn btn-primary" onclick="showView('detect')" style="margin-bottom:1rem">
+    <i class="ph-bold ph-scan" aria-hidden="true"></i>Scan a leaf
+  </button>
+
+  <div class="seg" role="tablist" aria-label="Which scans">
+    <button role="tab" id="tab-yours" aria-selected="true" onclick="homeTab('yours')">Yours</button>
+    <button role="tab" id="tab-community" aria-selected="false" onclick="homeTab('community')">Community</button>
+  </div>
+
+  <div class="search"><i class="ph-bold ph-magnifying-glass" aria-hidden="true"></i>
+    <input class="input" type="search" id="scan-q" autocomplete="off" aria-label="Search scans"
+           placeholder="Search by disease, field or note" oninput="searchSoon()" /></div>
+  <div class="filters">
+    <div class="select-wrap"><select id="scan-disease" aria-label="Disease" onchange="runSearch()"><option value="">All diseases</option></select></div>
+    <div class="select-wrap"><select id="scan-days" aria-label="When" onchange="pickWhen()">
+      <option value="">Any time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
+      <option value="90">Last 3 months</option><option value="365">Last year</option>
+      <option value="custom">Custom range</option></select></div>
+  </div>
+  <div class="date-range" id="scan-range" hidden>
+    <div class="field"><span id="scan-from-label">From</span>
+      <button type="button" class="input dp-button" id="scan-from" aria-expanded="false" aria-controls="scan-picker"
+              aria-labelledby="scan-from-label scan-from-text" translate="no">
+        <i class="ph-bold ph-calendar-blank" aria-hidden="true"></i><span class="dp-text" id="scan-from-text"></span></button></div>
+    <div class="field"><span id="scan-to-label">To</span>
+      <button type="button" class="input dp-button" id="scan-to" aria-expanded="false" aria-controls="scan-picker"
+              aria-labelledby="scan-to-label scan-to-text" translate="no">
+        <i class="ph-bold ph-calendar-blank" aria-hidden="true"></i><span class="dp-text" id="scan-to-text"></span></button></div>
+    <div class="dp" id="scan-picker" hidden></div>
+  </div>
+
+  <div id="home-community" hidden>
+    <p class="result-count" id="feed-count"></p>
+    <div class="feed" id="feed-list"></div>
+    <div class="btn-row"><button class="btn btn-secondary" id="feed-more" onclick="loadFeed(true)" hidden>Show older scans</button></div>
+  </div>
+
+  <div id="home-yours">
+    <p class="result-count" id="yours-count"></p>
+    <div class="panel"><div id="home-recent" class="mini-list"></div></div>
+    <div class="btn-row"><button class="btn btn-secondary" id="yours-more" onclick="loadYours(true)" hidden>Show more</button></div>
+  </div><!-- /home-yours -->
+</section>

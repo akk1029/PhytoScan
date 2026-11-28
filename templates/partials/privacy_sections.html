@@ -1,0 +1,108 @@
+{# Privacy and terms, shared by /privacy (open_all) and the Privacy tab in Profile. #}
+<details class="acc warn"{% if open_all %} open{% endif %}>
+  <summary>Advice is not a professional diagnosis</summary>
+  <div class="acc-body"><p>PhytoScan's diagnosis comes from a computer model and can be wrong. Its advice quotes the
+      International Rice Research Institute (IRRI) and, where you chose your country, your national
+      agriculture department, but it has not yet been reviewed by an agronomist, so it is marked
+      "Preview". Before you spray anything, confirm the problem with your local agriculture office or
+      extension officer, use only products registered where you farm, and follow the label.</p></div>
+</details>
+
+
+  <details class="acc"{% if open_all %} open{% endif %}>
+  <summary>What PhytoScan keeps</summary>
+  <div class="acc-body"><ul>
+      <li><strong>Your account:</strong> email address, display name, a scrambled (hashed) password, your role,
+        country and language, and, if you turn it on, your two-step sign-in secret, stored encrypted.</li>
+      <li><strong>Your scans:</strong> the leaf photo (saved again without hidden metadata such as the phone's
+        GPS position), the heatmap, the diagnosis, and the scan's location only if you switched location
+        tagging on.</li>
+      <li><strong>Your fields:</strong> name, location, variety and dates, and your alert follow-up notes.</li>
+      <li><strong>Your profile picture:</strong> if you add one, a small square copy saved without metadata.</li>
+      <li><strong>Your devices:</strong> if you turn on notifications, the address your browser's push service gives that device.</li>
+      <li><strong>What you write:</strong> notes, replies, reports and "helpful" marks.</li>
+      <li><strong>Technical logs:</strong> the server records requests (time, address, page) to keep the service
+        working and to stop abuse.</li>
+    </ul></div>
+</details>
+
+
+  <details class="acc"{% if open_all %} open{% endif %}>
+  <summary>Who can see it</summary>
+  <div class="acc-body"><ul>
+      <li>Scans are private until you share one. A shared scan shows its photo, diagnosis, your display
+        name, your verified role badge if you have one, and a location rounded to about 1 km.</li>
+      <li>Nothing shared can be seen without signing in.</li>
+      <li>Your email address, exact locations, fields, follow-up notes and private notes are never shown to
+        anyone else.</li>
+      <li>Alerts about diseases near your field use the same rounded locations everyone sees on the map.</li>
+      <li>Moderators can see shared scans and notes that were reported, to decide whether to hide them.
+        They cannot see private scans.</li>
+      <li>People you block no longer appear in your feed, map, notes or alerts, and cannot write notes on
+        your scans.</li>
+    </ul></div>
+</details>
+
+
+  <details class="acc"{% if open_all %} open{% endif %}>
+  <summary>Services PhytoScan uses</summary>
+  <div class="acc-body"><ul>
+      <li><strong>Open-Meteo</strong> (weather): receives a location rounded to about 1 km for weather-based
+        advice. Weather data by Open-Meteo.com, licensed CC BY 4.0.</li>
+      <li><strong>Map tiles</strong> ({{ tile_provider }}): your browser loads map images from them when you
+        open the Map tab.</li>
+      <li><strong>Google Fonts, jsDelivr and cdnjs</strong>: your browser loads fonts, icons and the map
+        library from them.</li>
+      <li><strong>Push services</strong> (Google, Mozilla, Microsoft or Apple): only if you turn on notifications. They carry each message encrypted and cannot read it.</li>
+      <li><strong>Email</strong>: confirmation, password and summary emails go through the site's email
+        provider.</li>
+      {% if google_enabled %}<li><strong>Google</strong>: only if you choose "Sign in with Google". Google tells
+        PhytoScan your name, email address and a Google account number.</li>{% endif %}
+    </ul>
+    <p>None of these receive your photos or diagnoses.</p></div>
+</details>
+
+
+  <details class="acc"{% if open_all %} open{% endif %}>
+  <summary>Keeping and deleting</summary>
+  <div class="acc-body"><ul>
+      <li>Deleting a scan deletes its photo and heatmap.</li>
+      <li>Deleting your account (Profile → Your data) deletes your account, scans, photos, fields, notes and
+        notifications straight away.</li>
+      <li>Profile → Your data → "Download my data" gives you everything stored about you as a file.</li>
+      <li>Photos that do not look like a rice leaf are deleted immediately and never saved.</li>
+    </ul></div>
+</details>
+
+
+  <details class="acc"{% if open_all %} open{% endif %}>
+  <summary>Using PhytoScan</summary>
+  <div class="acc-body"><ul>
+      <li>Share only photos you took or may share, and nothing that shows people or private information.</li>
+      <li>Write notes that help: no abuse, spam or advertising. Moderators may hide content that breaks this,
+        and you will be told when they do.</li>
+      <li>Professional badges (agronomist, extension officer, researcher) are checked by an admin before
+        they show.</li>
+    </ul></div>
+</details>
+
+
+  <details class="acc"{% if open_all %} open{% endif %}>
+  <summary>Sources and credits</summary>
+  <div class="acc-body"><ul>
+      <li>Disease advice: IRRI Rice Knowledge Bank fact sheets, quoted with links.</li>
+      <li>Malaysia: Jabatan Pertanian Malaysia, "Rice Check Padi" (2022). The Malay text is quoted; English
+        translations are PhytoScan's.</li>
+      <li>Thailand: the Rice Department (กรมการข้าว), Rice Knowledge Bank. The Thai text is quoted; English translations are PhytoScan's.</li>
+      <li>Weather: Open-Meteo.com (CC BY 4.0). Map data: OpenStreetMap contributors.</li>
+    </ul></div>
+</details>
+
+
+  {% if contact_email %}
+<details class="acc"{% if open_all %} open{% endif %}>
+  <summary>Questions</summary>
+  <div class="acc-body"><p>Write to <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p></div>
+</details>
+
+{% endif %}

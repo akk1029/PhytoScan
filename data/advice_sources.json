@@ -4,7 +4,26 @@
     "retrieved": "2026-11-28",
     "review_status": "unreviewed",
     "review_note": "Not yet checked by an agronomist. The app labels this advice as a preview until review_status is 'reviewed'.",
-    "chemical_note": "Product approvals differ by country. Check what is registered for rice where you farm and follow the label."
+    "chemical_note": "Product approvals differ by country. Check what is registered for rice where you farm and follow the label.",
+    "stage_reading_note": "PhytoScan's reading of IRRI's sentence on crop stages, matched to IRRI's three growth stages. The sentence is the source; the match is PhytoScan's and is part of the agronomist review."
+  },
+  "growth": {
+    "source": {
+      "publisher": "IRRI Rice Knowledge Bank",
+      "title": "0.2 Growth stages of the rice plant",
+      "url": "http://www.knowledgebank.irri.org/ericeproduction/0.2._Growth_stages_of_the_rice_plant.htm",
+      "content_experts": "International Rice Research Institute, 2007"
+    },
+    "quotes": [
+      "vegetative (germination to panicle initiation)",
+      "reproductive (panicle initiation to flowering)",
+      "ripening (flowering to mature grain)",
+      "In the tropics, the reproductive stage is about 35 days and the ripening stage is about 30 days. The differences in growth duration are determined by changes in the length of the vegetative stage.",
+      "For example, IR64 which matures in 110 days has a 45-day vegetative stage, whereas IR8 which matures in 130 days has a 65-day vegetative stage."
+    ],
+    "reproductive_days": 35,
+    "ripening_days": 30,
+    "phytoscan_approximation": "An estimate from the sowing date and IRRI's tropical stage lengths; cooler places or unusual varieties can shift it by a week or more."
   },
   "diseases": {
     "bacterial_leaf_blight": {
@@ -39,6 +58,7 @@
         "The disease is most likely to develop in areas that have weeds and stubbles of infected plants."
       ],
       "stages": "The earlier the disease occurs, the higher the yield loss.",
+      "stage_reading": {"most": ["vegetative"], "also": ["reproductive", "ripening"]},
       "management": [
         {"kind": "variety", "text": "Planting resistant varieties has been proven to be the most efficient, most reliable, and cheapest way to control bacterial blight."},
         {"kind": "nutrients", "text": "Use balanced amounts of plant nutrients, especially nitrogen."},
@@ -73,6 +93,7 @@
         "Split nitrogen fertilizer application in two or more treatments. Excessive use of fertilizer can increase blast intensity."
       ],
       "stages": "Rice can have blast in all growth stages. However, leaf blast incidence tends to lessen as plants mature and develop adult plant resistance to the disease.",
+      "stage_reading": {"most": ["vegetative"], "also": ["reproductive", "ripening"]},
       "management": [
         {"kind": "variety", "text": "The primary control option for blast is to plant resistant varieties. Contact your local agriculture office for up-to-date lists of varieties available."},
         {"kind": "timing", "text": "Adjust planting time. Sow seeds early, when possible, after the onset of the rainy season."},
@@ -108,6 +129,7 @@
         "Split nitrogen fertilizer application in two or more treatments. Excessive use of fertilizer can increase blast intensity."
       ],
       "stages": "If infection of the neck occurs before milky stage, no grain is formed, but if infection occurs later, poor quality grains are formed.",
+      "stage_reading": {"most": ["reproductive"], "also": ["ripening"]},
       "management": [
         {"kind": "variety", "text": "The primary control option for blast is to plant resistant varieties. Contact your local agriculture office for up-to-date lists of varieties available."},
         {"kind": "timing", "text": "Adjust planting time. Sow seeds early, when possible, after the onset of the rainy season."},
@@ -150,6 +172,7 @@
         "High seeding rate or close plant spacing, dense canopy, disease in the soil, sclerotia or infection bodies floating on the water, and growing of high yielding improved varieties also favor disease development."
       ],
       "stages": "Symptoms are usually observed from tillering to milk stage in a rice crop",
+      "stage_reading": {"most": ["vegetative", "reproductive"], "also": ["ripening"]},
       "management": [
         {"kind": "variety", "text": "There is currently no resistant rice variety available for cultivation."},
         {"kind": "nutrients", "text": "use a reasonable level of fertilizer adapted to the cropping season."},
@@ -193,6 +216,7 @@
         "It is common in unflooded and nutrient-deficient soil, or in soils that accumulate toxic substances."
       ],
       "stages": "Brown spot can occur at all crop stages, but the infection is most critical during maximum tillering up to the ripening stages of the crop.",
+      "stage_reading": {"most": ["reproductive", "ripening"], "also": ["vegetative"]},
       "management": [
         {"kind": "nutrients", "text": "Improving soil fertility is the first step in managing brown spot. To do this: monitor soil nutrients regularly; apply required fertilizers; for soils that are low in silicon, apply calcium silicate slag before planting."},
         {"kind": "variety", "text": "Use resistant varieties. Contact your local agriculture office for up-to-date lists of varieties available."},
@@ -220,6 +244,7 @@
         "The disease usually occurs in potassium deficient soils, and in areas with temperature ranging from 25−28°C."
       ],
       "stages": "Plants are most susceptible during panicle initiation onwards, and damage becomes more severe as plants approach maturity.",
+      "stage_reading": {"most": ["reproductive", "ripening"], "also": []},
       "management": [
         {"kind": "variety", "text": "Use resistant varieties. Contact your local agriculture office for up-to-date lists of varieties available."},
         {"kind": "hygiene", "text": "Remove weeds and weedy rice in the field and nearby areas to remove alternate hosts that allow the fungus to survive and infect new rice crops."},
@@ -248,6 +273,7 @@
         "It develops faster in wounded than in unwounded leaves."
       ],
       "stages": "Disease development usually occurs late in the season on mature leaves",
+      "stage_reading": {"most": ["ripening"], "also": []},
       "management": [
         {"kind": "variety", "text": "Use resistant varieties. Contact your local agriculture office for an up-to-date list of available varieties."},
         {"kind": "nutrients", "text": "Avoid high use of fertilizer. Apply Nitrogen in split."},
@@ -271,6 +297,7 @@
         "Delayed or late planting, relative to the average date in a given area, makes the field susceptible for Tungro."
       ],
       "stages": "Tungro infection can occur during all growth stages of the rice plant. It is most frequently seen during the vegetative phase. Plants are most vulnerable at tillering stage.",
+      "stage_reading": {"most": ["vegetative"], "also": ["reproductive", "ripening"]},
       "management": [
         {"kind": "fact", "text": "Once a rice plant is infected by tungro, it cannot be cured."},
         {"kind": "variety", "text": "Grow tungro or leafhopper resistant varieties. This is the most economical means of managing the disease. There are tungro-resistant varieties available for the Philippines, Malaysia, Indonesia, India, and Bangladesh. Contact your local agriculture office for up-to-date lists of varieties available."},

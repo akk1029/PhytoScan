@@ -64,7 +64,7 @@ def test_login_wrong_password_gives_one_generic_error(anon, app):
 
 def test_passwords_are_hashed(anon, app):
     signup(anon)
-    from database.models import User, db
+    from phytoscan.database.models import User, db
     with app.app_context():
         u = db.session.query(User).one()
         assert PASSWORD not in u.password_hash
@@ -171,7 +171,7 @@ def test_admin_approves_role(make_app):
     uid = signup(applicant, email="pro@example.com", role="extension_officer", role_evidence="Extension office")["id"]
     signup(admin, email="admin@example.com")
     signup(outsider, email="nosy@example.com")
-    from database.models import User, db
+    from phytoscan.database.models import User, db
     with app.app_context():
         db.session.query(User).filter_by(email="admin@example.com").one().is_admin = True
         db.session.commit()
@@ -205,7 +205,7 @@ def test_delete_account_removes_everything(client, app):
     assert client.post("/account/delete", json={"password": "wrong one!!"}).status_code == 403
     assert client.post("/account/delete", json={"password": PASSWORD}).status_code == 200
     assert client.get("/auth/me").status_code == 401
-    from database.models import Scan, Upload, User, db
+    from phytoscan.database.models import Scan, Upload, User, db
     with app.app_context():
         assert db.session.query(User).count() == 0
         assert db.session.query(Scan).count() == 0
@@ -223,3 +223,26 @@ def test_change_requests_need_csrf_token(make_app):
     r = c.post("/auth/login", json={"email": "a@b.co", "password": PASSWORD},
                headers={"X-CSRFToken": token})
     assert r.status_code == 401                               # got past CSRF; just no account
+
+
+# ── Invite-only sign-up ───────────────────────────────────────────────
+
+def test_invite_list_limits_sign_up(make_app):
+    app = make_app(SIGNUP_ALLOWLIST="ana@example.com, @farm.my")
+    c = app.test_client()
+    ok = lambda email: c.post("/auth/signup", json={"email": email, "display_name": "X",
+                                                    "password": PASSWORD}).status_code
+    assert ok("Ana@Example.com") == 200
+    c.post("/auth/logout")
+    assert ok("siti@farm.my") == 200
+    c.post("/auth/logout")
+    r = c.post("/auth/signup", json={"email": "stranger@example.org", "display_name": "X", "password": PASSWORD})
+    assert r.status_code == 403 and r.get_json()["error"] == "invite_only"
+
+
+def test_existing_accounts_still_sign_in_when_invite_only(make_app):
+    app = make_app()
+    signup(app.test_client(), email="early@example.com")
+    locked = make_app(SIGNUP_ALLOWLIST="someone-else@example.com")
+    r = locked.test_client().post("/auth/login", json={"email": "early@example.com", "password": PASSWORD})
+    assert r.status_code == 200

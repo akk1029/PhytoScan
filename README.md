@@ -24,6 +24,8 @@ image on disk after the diagnosis is produced.
 - [Accounts](#accounts)
 - [Sharing and the community](#sharing-and-the-community)
 - [Advice and weather](#advice-and-weather)
+- [National sources](#national-sources)
+- [Fields and alerts](#fields-and-alerts)
 - [HTTP API](#http-api)
 - [Training the model](#training-the-model)
 - [Comparing architectures](#comparing-architectures)
@@ -80,54 +82,32 @@ image on disk after the diagnosis is produced.
 
 ## How it works
 
-A single `/analyze` request flows through the following stages:
+A single `/analyze` request flows through these steps, all in
+`phytoscan/services/diagnosis.py` (`run_scan`), called by the thin route in
+`phytoscan/api/scans.py`:
 
-1. **Validation** (`app.py`) — the request must contain an image, the crop must
-   be `rice`, and the file extension must be one of `png/jpg/jpeg/webp`. Size is
-   capped at 16 MB via Flask's `MAX_CONTENT_LENGTH`.
-2. **Secure upload** (`handle_upload` in `app.py`) — the file is saved under a
-   random temp name, SHA-256 hashed, deduplicated against the `uploads` table,
-   and given a sanitized final name.
-3. **Inference** (`models/model_loader.py`) — `RiceClassifier.predict()` on the
-   model the user selected:
-   - extracts a feature vector from whichever layer that model's OOD detector
-     was built on;
-   - runs the **OOD gate** — if the image scores below the GMM likelihood
-     threshold, an `OODRejection` is raised and the request returns HTTP 422
-     *before any scan record is written*;
-   - runs softmax classification over the 10 rice classes;
-   - builds a **Grad-CAM overlay** (gracefully skipped if the architecture
-     doesn't expose the expected layers);
-   - computes the **top-3** breakdown and the **affected-area** estimate.
-4. **Persistence** (`database/db.py`) — the scan result is joined with disease
-   reference data (symptoms, treatment, prevention) and written to the `scans`
-   table.
-5. **Cleanup** — the image file is deleted from disk.
-6. **Response** — a JSON payload with the diagnosis, explainability overlay,
-   top-3, food-security context, and this instance's per-disease detection
-   counts for the UI to render.
+1. **Accept the upload** — an image is required, the crop must be `rice`, the
+   extension `png/jpg/jpeg/webp`, and the bytes must open as an image. Size is
+   capped by `MAX_UPLOAD_MB`.
+2. **Classify** (`phytoscan/ml/classifier.py`) — `RiceClassifier.predict()` on
+   the model the person chose:
+   - extracts a feature vector from the layer that model's OOD detector was
+     built on;
+   - runs the **OOD gate**: an image that does not look like a rice leaf is
+     refused (HTTP 422) *before anything is written*;
+   - softmax over the 10 rice classes, a **Grad-CAM overlay**, the **top-3**
+     and the **affected-area** estimate.
+3. **Keep the images** (`phytoscan/services/images.py`, `storage.py`) — the
+   photo is re-saved without its metadata and stored under its owner, with
+   the heatmap.
+4. **Save the scan** (`phytoscan/database/queries.py`) — with the chosen field
+   and visibility; a shared scan notifies people whose fields are nearby, and
+   a scan matching a nearby outbreak marks that alert "found".
+5. **Respond** — the diagnosis, overlay, top-3 and food-security context. The
+   advice is fetched separately (`GET /scans/<id>/advice`).
 
----
-
-## Disease classes
-
-The model classifies rice leaves into **10 classes** (9 diseases/pests +
-healthy). Full pathogen, symptom, treatment, and prevention text for each lives
-in [data/disease_db.json](data/disease_db.json) and is served from the database
-at inference time.
-
-| Class ID              | Name                     | Pathogen / cause                          | Severity        |
-| --------------------- | ------------------------ | ----------------------------------------- | --------------- |
-| `bacterial_leaf_blight` | Bacterial Leaf Blight  | *Xanthomonas oryzae* pv. *oryzae*         | High            |
-| `brown_spot`          | Brown Spot               | *Cochliobolus miyabeanus*                 | Medium          |
-| `healthy`             | Healthy Plant            | —                                         | None            |
-| `leaf_blast`          | Leaf Blast               | *Magnaporthe oryzae*                      | High            |
-| `leaf_scald`          | Leaf Scald               | *Microdochium oryzae*                     | Medium          |
-| `narrow_brown_spot`   | Narrow Brown Leaf Spot   | *Cercospora janseana*                     | Low to Medium   |
-| `neck_blast`          | Neck Blast               | *Magnaporthe oryzae*                      | Critical        |
-| `rice_hispa`          | Rice Hispa               | *Dicladispa armigera* (insect pest)       | Medium to High  |
-| `sheath_blight`       | Sheath Blight            | *Rhizoctonia solani*                      | High            |
-| `tungro`              | Rice Tungro Disease      | RTSV + RTBV (virus, leafhopper-vectored)  | High            |
+Any failure raises `ApiError`, which becomes `{"error": code, "message": text}`
+with the right status, and the temporary file is removed.
 
 ---
 
@@ -135,59 +115,111 @@ at inference time.
 
 ```
 PhytoScan/
-├── app.py                     # Flask app factory, scan routes, upload handling
-├── auth.py                    # Accounts: sign-in, MFA, email links, roles, export, deletion
-├── community.py               # Sharing, community feed, shared map, reports, moderation
-├── notes.py                   # Notes on scans: private or public, edit, delete, report
-├── advice.py                  # Advice for a scan: sourced management + weather comparison
-├── weather.py                 # Open-Meteo client (rounded locations, hourly cache)
-├── extensions.py              # Flask extensions (database migrations, limits, CSRF, sessions)
-├── storage.py                 # Where kept photos and heatmaps live (PHOTO_DIR)
-├── mailer.py                  # Account emails: console in development, SMTP when hosted
-├── config.py                  # Every setting, read from environment variables
 ├── wsgi.py                    # Production entry point (gunicorn wsgi:app)
-├── manage.py                  # CLI app: migrations and data import, no models loaded
-├── gunicorn.conf.py           # Production server settings (one worker, threads)
-├── Dockerfile, .dockerignore  # Production image (CPU TensorFlow 2.10)
-├── .env.example               # Every environment variable, documented
-├── requirements.txt           # Local development (pins + TensorFlow 2.10 + pytest)
-├── requirements-deploy.txt    # Pinned runtime set used by Docker and CI
-├── requirements-train.txt     # Training-only extras
-├── rice_common.py             # Shared class map + data pipeline (used by both trainers)
-├── rice_layers.py             # Custom Keras layer baked into the baseline models
-├── train_rice_vgg16.py        # Train the VGG16 classifier (two-phase fine-tuning)
-├── train_rice_baseline.py     # Train an alternative model to compare against it
-├── benchmark_models.py        # Evaluate every trained model on the same test set
-├── build_ood_detector.py      # Build the PCA + GMM OOD detector (run after training)
+├── manage.py                  # CLI entry point (flask --app manage ...), no models loaded
 │
-├── models/
-│   ├── model_loader.py        # Inference pipeline: OOD gate, classify, Grad-CAM, top-3
-│   └── weights/               # Trained artifacts (.keras/.pkl are not in git)
-│       ├── manifest.json      # SHA-256 of every runtime weight file
-│       ├── rice_*.keras       # one model per architecture
-│       ├── rice_*_ood_detector.pkl
-│       └── rice_*_{class_indices,metadata,ood_config}.json
+├── phytoscan/                 # The web application
+│   ├── __main__.py            # Run locally: python -m phytoscan
+│   ├── factory.py             # create_app: settings, extensions, routes, errors, commands
+│   ├── config.py              # Every setting, read from environment variables
+│   ├── extensions.py          # Database migrations, rate limits, CSRF, sessions
+│   ├── errors.py              # ApiError and the JSON error handlers
+│   ├── http.py                # Shared route helpers: json_error, json_body, staff checks
+│   ├── formatting.py          # How timestamps and stored lists are written in responses
+│   ├── cli.py                 # make-admin, send-digests, check-sources, vapid-keys, ...
+│   ├── api/                   # HTTP routes, one Blueprint per area, kept thin
+│   │   ├── pages.py           #   /, /privacy, /sw.js, /healthz
+│   │   ├── scans.py           #   /analyze, /history, /scans/<id>, images, totals
+│   │   ├── auth.py            #   sign up / in / out, email confirmation, password reset
+│   │   ├── account.py         #   profile, password, two-step sign-in, export, delete
+│   │   ├── admin.py           #   professional role requests
+│   │   ├── google.py          #   "Sign in with Google" (off until configured)
+│   │   ├── community.py       #   feed, map, reports, moderation
+│   │   ├── blocks.py          #   blocking people
+│   │   ├── notes.py           #   notes, replies, "helpful"
+│   │   ├── fields.py          #   your fields
+│   │   ├── alerts.py          #   the Alerts tab and follow-up
+│   │   ├── advice.py          #   advice for a scan, countries and languages
+│   │   ├── notifications.py   #   updates
+│   │   ├── push.py            #   push notifications per device
+│   │   ├── avatars.py         #   profile pictures
+│   │   └── model_info.py      #   loaded models and the comparison
+│   ├── services/              # Business rules; no request handling
+│   │   ├── diagnosis.py       #   photo in, saved scan out (run_scan)
+│   │   ├── images.py          #   checking, cleaning and resizing pictures
+│   │   ├── storage.py         #   kept files: PHOTO_DIR or S3/R2/B2
+│   │   ├── accounts.py        #   tokens, emails, passwords, TOTP, recovery codes
+│   │   ├── secretbox.py       #   encryption at rest (MFA secrets)
+│   │   ├── access.py          #   who may see a scan; how shared things are shown
+│   │   ├── notes.py           #   who may read a note; how a note is shown
+│   │   ├── fields.py          #   field validation and presentation
+│   │   ├── growth.py          #   growth stage from sowing or flowering
+│   │   ├── outbreaks.py       #   alerts near your fields, "found it"
+│   │   ├── geo.py             #   distances, search boxes, rounding
+│   │   ├── advice.py          #   advice for one scan (sources + weather)
+│   │   ├── advice_sources.py  #   the quoted IRRI file
+│   │   ├── national.py        #   country sources (data/national/*.json)
+│   │   ├── weather.py         #   Open-Meteo client
+│   │   ├── search.py          #   searching scans
+│   │   ├── notifications.py   #   notifications and the daily digest
+│   │   ├── webpush.py         #   Web Push (RFC 8291 + VAPID)
+│   │   ├── avatars.py         #   where profile pictures live
+│   │   └── mailer.py          #   email: console in development, SMTP when hosted
+│   ├── database/
+│   │   ├── models.py          #   SQLAlchemy models
+│   │   ├── queries.py         #   reads and writes shared by several routes
+│   │   └── seed.py            #   reference rows from data/disease_db.json
+│   └── ml/
+│       ├── classifier.py      #   loading models, OOD gate, classify, Grad-CAM
+│       └── layers.py          #   the custom Keras layer in the baseline models
 │
-├── database/
-│   ├── models.py              # SQLAlchemy models: users, recovery codes, uploads, scans, reference data
-│   ├── db.py                  # Query helpers (DBHelper) and reference-data seeding
-│   └── app.db                 # Local SQLite database (created on first run, not in git)
-├── storage/photos/            # Kept scan photos and heatmaps (created on first run, not in git)
-├── migrations/                # Alembic migrations (flask --app manage db ...)
-├── scripts/
-│   ├── fetch_weights.py       # Download + verify weights against the manifest
-│   ├── import_legacy_db.py    # Copy data from the pre-SQLAlchemy phytoscan.db
-│   └── docker-entrypoint.sh   # weights → migrations → gunicorn
-├── tests/                     # pytest suite (runs without TensorFlow or weights)
-├── .github/workflows/ci.yml   # Tests on SQLite + Postgres, Docker build
+├── training/                  # Training and evaluation (python -m training.<script>)
+│   ├── common.py              # Class map + data pipeline shared by the trainers
+│   ├── train_vgg16.py         # The VGG16 classifier (two-phase fine-tuning)
+│   ├── train_baseline.py      # Alternative architectures to compare against
+│   ├── benchmark.py           # Every model on the same test set
+│   └── build_ood_detector.py  # The PCA + GMM "is this rice?" detector
 │
-├── data/
-│   ├── disease_db.json        # Seed data: disease reference + food-security stats
-│   └── advice_sources.json    # Disease conditions and management, quoted from IRRI
+├── models/weights/            # Trained artefacts (.keras/.pkl are not in git)
+│   ├── manifest.json          # SHA-256 of every runtime weight file
+│   └── rice_*                 # one model, OOD detector and metadata per architecture
 ├── templates/
-│   └── index.html             # Single-page UI
+│   ├── index.html             # The page shell: head, includes, scripts
+│   ├── views/                 # One template per screen (home, detect, scan, map, alerts, profile, auth)
+│   ├── partials/              # Header, bottom navigation, dialogs, privacy sections
+│   └── privacy.html           # The standalone /privacy page
+├── static/
+│   ├── css/app.css            # All styles
+│   ├── js/                    # One script per feature (core, home, detect, scan, advice, ...)
+│   ├── i18n/ms.json           # Bahasa Melayu for the interface
+│   ├── icons/, sw.js, manifest.webmanifest
+├── data/                      # disease_db.json, advice_sources.json, national/*.json
+├── migrations/                # Alembic migrations (flask --app manage db ...)
+├── scripts/                   # fetch_weights.py, import_legacy_db.py
+├── deploy/                    # gunicorn.conf.py, docker-entrypoint.sh (weights → migrations → gunicorn)
+├── requirements/              # deploy.txt (pinned runtime), dev.txt (+ TensorFlow, pytest), train.txt
+├── tests/                     # pytest suite (runs without TensorFlow or weights)
+├── docs/                      # FUTURE_PLAN.md (roadmap), data-source research, letters
+├── database/app.db            # Local SQLite database (created on first run, not in git)
+├── storage/photos/            # Kept photos and heatmaps (created on first run, not in git)
 └── rice_dataset/              # Training data, downloaded separately (not in git)
 ```
+
+### How the code is organised
+
+- **Dependencies point one way:** `api` → `services` → `database` / `ml`.
+  Routes read the request, call a service and return JSON; services hold the
+  rules and never touch the request; models and queries know nothing of
+  either.
+- **Errors are exceptions:** a service raises `ApiError(code, message,
+  status)`; `phytoscan/errors.py` turns it (and every other error) into the
+  same JSON shape. No function returns "a value or an error response".
+- **One place for each rule:** shared helpers (`http.py`, `formatting.py`,
+  `services/geo.py`) replace the copies that used to sit in every module.
+- **The frontend mirrors the backend:** a page shell, one template per
+  screen, and one script per feature, loaded in a fixed order (they share the
+  page's global scope, so `onclick` handlers keep working without a build step).
+
 
 ---
 
@@ -197,8 +229,8 @@ Requires **Python 3.10**. TensorFlow is pinned to 2.10, the version every
 model was built with (and the last with native Windows GPU support).
 
 ```bash
-pip install -r requirements.txt
-python app.py
+pip install -r requirements/dev.txt
+python -m phytoscan
 ```
 
 Then open **http://localhost:5000**.
@@ -238,14 +270,19 @@ and addressable by URL fragment (`/#home`, `/#detect`, `/#map`, `/#alerts`,
 
 | View | What it shows | Backed by |
 | ---- | ------------- | --------- |
-| **Home** | Scan and upload totals, most-detected diseases, five most recent scans | `/stats`, `/history` |
+| **Home** | Your scans or the community's shared scans, with search (disease in English, Malay or the local name; field, note or person) and filters by disease and time (last 7 days to last year, or a custom date-and-time range) | `/history`, `/feed`, `/scan-filters` |
 | **Scan** | The upload to diagnosis flow: diagnosis, advice, Grad-CAM, top-3 | `/analyze` |
 | **Map** | Scans tagged with coordinates, plotted on OpenStreetMap tiles via Leaflet | `/history` |
-| **Alerts** | Scans that came back High or Critical severity, newest first, with a count badge on the nav | `/history` |
-| **Profile** | Which model is actually loaded, its training metadata, OOD configuration, and a stored-data summary | `/model-info`, `/stats` |
+| **Alerts** | Your High or Critical results still to follow up, and diseases shared near your fields, with a count badge on the nav | `/alerts` |
+| **Profile** | Tabs: Account, Settings (language first), Fields, Security, Your data, Privacy, About, and Moderation for staff | `/auth/me`, `/fields`, `/model-info`, `/stats` |
+
+Long screens are split into tabs (results and saved scans: Diagnosis, What to do,
+Weather, Notes, Details; Alerts: Updates, Your results, Near your fields, Done),
+and the privacy text is collapsible sections. A language switch sits in the top
+bar on every screen; a language chosen before signing in is saved to the account.
 
 Every view reads live data from the API — nothing on these screens is mocked or
-hardcoded. There are no user accounts; Profile describes the instance, not a person.
+hardcoded.
 
 ### Location tagging (opt-in)
 
@@ -277,7 +314,17 @@ person who made it, and stays private unless they share it.
   free providers).
 - **Two-step sign-in (optional)** with Google Authenticator, Microsoft
   Authenticator or any TOTP app, set up from a QR code, plus 10 single-use
-  recovery codes. A code can't be used twice.
+  recovery codes. A code can't be used twice. The secret is stored encrypted
+  (`phytoscan/services/secretbox.py`; set `MFA_ENCRYPTION_KEY` in production).
+- **Sign in with Google** (optional): appears when `GOOGLE_CLIENT_ID` and
+  `GOOGLE_CLIENT_SECRET` are set. It links to an account with the same
+  Google-verified email or creates one; two-step sign-in still applies.
+- **Profile picture** (Profile → Account): cropped to a 256 px square and
+  saved without metadata, served at a random address to signed-in people
+  only. Moderators can remove one; the owner is told.
+- **Change email address** with a confirmation link to the new address (the
+  old one is told). **Sign out other devices** from Profile; changing your
+  password does it too, and a password reset signs out everywhere.
 - **Roles.** Everyone can use everything as a farmer. Agronomist, extension
   officer and researcher are professional roles: a person asks for one with
   something an admin can check, and the verified badge appears only after an
@@ -321,6 +368,28 @@ person who made it, and stays private unless they share it.
   queue and auto-hide the same way as scans.
 - Feed cards show how many public notes a scan has. Your notes are included in
   *Download my data* and removed with your account.
+- **Replies** (one level) under public notes, and **"Helpful"** marks (one per
+  person, not on your own note).
+
+### Notifications and blocking
+
+- **Updates** in the Alerts tab: someone wrote a note on your scan or replied
+  to you; a moderator (or enough reports) hid your scan or note, with the
+  reason; a disease was shared near one of your fields (once per field and
+  disease a day). The nav badge counts these plus open alerts.
+- **Daily email summary** (Profile, off by default, needs a confirmed email and
+  real SMTP). Schedule `flask --app manage send-digests` once a day on the
+  host; each update is emailed once.
+- **Push notifications** on phones and computers (Profile → *Notifications on
+  this device*): every update is also pushed, encrypted end to end (RFC 8291,
+  RFC 8292 VAPID, written with `cryptography` only). On iPhone, PhytoScan must
+  be added to the Home Screen first (the app has a web manifest). Set
+  `VAPID_PRIVATE_KEY` in production (`flask --app manage vapid-keys`).
+- **Nothing shared is public:** the feed, map, shared scans, photos, notes,
+  advice and profile pictures all need an account.
+- **Blocking** someone (from their scan or note) hides their scans, notes and
+  alerts from you, and stops them writing notes on your scans. Undo it in
+  Profile → People you blocked.
 
 ## Advice and weather
 
@@ -357,6 +426,85 @@ The old treatment lists in `data/disease_db.json` had no source, and for
 bacterial blight recommended an antibiotic spray that IRRI does not. They are
 no longer shown or sent by the API.
 
+## National sources
+
+Profile → *Region, language and email* sets where you farm. When a country
+has a file in `data/national/`, the advice adds a block from that country's
+agriculture department under IRRI's.
+
+- **Malaysia** (`data/national/MY.json`): Jabatan Pertanian Malaysia, *Rice
+  Check Padi* (2022), pages 48–52. Recommended practice, the active
+  ingredients DOA recommends for each disease and crop stage, and for tungro
+  DOA's green leafhopper threshold: 5 adults per 25 sweeps, or 1 where tungro
+  is present (this scan, or one shared nearby). Leaf scald and rice hispa are
+  not in DOA's table, so they show IRRI only.
+- **Thailand** (`data/national/TH.json`): the Rice Department's Rice
+  Knowledge Bank, one page per disease (published 7 January 2026): resistant
+  varieties by region, seed and fertiliser rates, action thresholds (for
+  example blast: spray where lesions cover 5% of the leaf area) and named
+  products. All 28 Thai quotes were checked against the pages. Its bacterial
+  blight list includes antibiotics; that is shown as the Department's, with a
+  note that IRRI does not list them.
+- **Language:** each country's text is quoted in its own language and is
+  authoritative; English is PhytoScan's translation, labelled. Readers whose
+  language matches see the original.
+- **Interface language:** English or Bahasa Melayu (`static/i18n/ms.json`,
+  applied by `static/js/i18n.js` as the page renders). Thai is offered for the
+  national advice only. Sourced quotes, names and note text are never
+  translated. The Malay translation is PhytoScan's and needs a native
+  speaker's review.
+- All 23 quoted passages and every active ingredient were checked against the
+  PDF's text. The booklet is copyright DOA ("Hak cipta terpelihara"), so the
+  file keeps to facts and short quotes with a citation; **ask DOA for
+  permission before a public launch.**
+- Other South-East Asian countries can be picked already and get IRRI's advice
+  until their file exists. The Philippines (PhilRice) and Indonesia (Ministry
+  of Agriculture) have suitable official PDFs, but their servers refuse
+  automated downloads; saved copies can be added the same way.
+- `docs/permission_request_DOA_Malaysia.md` is a ready letter (Malay and
+  English) asking DOA for permission to quote *Rice Check Padi*.
+- `flask --app manage check-sources` lists every source's retrieval date and
+  fails when one is over a year old; `.github/workflows/sources.yml` runs it
+  monthly.
+
+## Fields and alerts
+
+A **field** (Profile → Your fields) has a name, an optional variety, a sowing
+date, days to harvest, a location and an alert distance. Fields are private:
+nobody else ever sees them, and they never change what others see about a scan.
+
+- **Growth stage** (`phytoscan/services/growth.py`): IRRI's "Growth stages of the rice plant"
+  gives three stages, with the reproductive stage about 35 days and ripening
+  about 30 days in the tropics; the vegetative stage takes the rest. So a
+  110-day variety is vegetative to day 45, reproductive to day 80, then
+  ripening (IRRI's own IR64 example). The numbers and quotes live under
+  `growth` in `data/advice_sources.json`.
+- **Stage-aware advice:** pick a field when you scan (or link the scan later
+  from its page). The advice then says the crop's stage and whether IRRI's
+  "when it matters" sentence makes the disease matter now, later, or less.
+  Which stages each sentence points to (`stage_reading`) is PhytoScan's
+  reading, labelled as such and part of the agronomist review.
+- **Weather from the field:** a scan without a location of its own uses its
+  field's location (rounded to about 1 km) for weather. Only for the owner.
+- **Nearby-outbreak alerts:** shared, unhidden scans of a disease by other
+  people within the field's alert distance (5, 10, 25 or 50 km) over the last
+  14 days, grouped by disease. Distances use the rounded locations everyone
+  sees on the map, so an alert reveals nothing the map doesn't. "I checked my
+  field" (with an optional note) clears an alert until someone shares a newer
+  case.
+- **Flowering date and seasons:** enter the day the crop flowered and the
+  stage counts from flowering instead of sowing, which also works outside the
+  tropics. A new sowing date starts a new season; the old one is kept under
+  "Past crops".
+- **Found it:** when your own scan from a field finds a disease that was
+  shared nearby, the alert is marked "found in your field" and links to it.
+- **On the map:** your fields show as squares with their alert distance as a
+  dashed circle; scans cluster until you zoom in.
+- **Follow-up on your own results:** a High or Critical result stays in Alerts
+  until you mark it "treated, watching" (still listed, not counted on the
+  badge) or "solved", with an optional note of what you did. Solved items move
+  to Done and can be reopened.
+
 ## HTTP API
 
 Every response, including errors, is JSON.
@@ -364,26 +512,40 @@ Every response, including errors, is JSON.
 | Method | Endpoint    | Description                                                        |
 | ------ | ----------- | ----------------------------------------------------------------- |
 | `GET`  | `/`         | Serves the single-page UI.                                        |
-| `POST` | `/analyze`  | **Signed in.** Upload an image (`image` field, `multipart/form-data`), get a diagnosis with Grad-CAM overlay, top-3, and OOD check. The photo and heatmap are kept with the scan. Optional `model` field selects an architecture; optional `latitude`/`longitude` tag the scan. Rate-limited (default 10/minute, 100/day per IP). |
-| `GET`  | `/history`  | **Signed in.** Your own scans, newest first, with decoded `top3`. Never filenames, paths or hashes. Query: `?limit=N` (1–200). |
+| `POST` | `/analyze`  | **Signed in.** Upload an image (`image` field, `multipart/form-data`), get a diagnosis with Grad-CAM overlay, top-3, and OOD check. The photo and heatmap are kept with the scan. Optional `model` field selects an architecture; optional `latitude`/`longitude` tag the scan; optional `field_id` links it to one of your fields. Rate-limited (default 10/minute, 100/day per IP). |
+| `GET`  | `/history`  | **Signed in.** Your own scans, newest first, with decoded `top3`. Never filenames, paths or hashes. Query: `limit` (1–200), `offset`, `q` (search), `disease`, `days` (7, 30, 90, 365), `from` and `to` (ISO 8601 date-times, e.g. `2026-11-28T09:30:00Z`; no zone means UTC; both ends included); returns `total` and `has_more`. `/feed` takes the same `q`, `disease`, `days`, `from` and `to`. |
 | `GET`  | `/scans/<id>` | **Signed in.** Your scan, or a shared one. Replays the result: diagnosis, advice, model, photo and heatmap URLs. Someone else's scan shows a rounded location. `DELETE` (owner) removes the scan and its files. |
 | `GET`  | `/scans/<id>/photo`, `/scans/<id>/heatmap` | **Owner, or anyone if shared.** The kept images, sent with `Cache-Control: private, no-store`. |
 | `GET`  | `/stats`    | **Signed in.** Your totals and most-detected diseases. |
 | `GET/POST` | `/auth/*` | `me`, `csrf`, `signup`, `login`, `login/mfa`, `logout`, `verify-email`, `resend-verification`, `forgot-password`, `reset-password`. |
 | `POST/PATCH/GET` | `/account/*` | `profile`, `password`, `role`, `mfa/setup`, `mfa/enable`, `mfa/disable`, `mfa/recovery-codes`, `export`, `delete`. |
 | `GET/POST` | `/admin/role-requests` | **Admins.** Professional role requests and approve/reject. |
-| `PATCH` | `/scans/<id>` | **Owner.** `{"visibility": "public" or "private"}`; sharing needs a confirmed email. |
+| `PATCH` | `/scans/<id>` | **Owner.** `{"visibility": "public" or "private"}` (sharing needs a confirmed email) and/or `{"field_id": <your field> or null}`. |
 | `GET`  | `/feed`     | **Signed in.** Shared scans, newest first; page with `?before=<scan_id>`. |
 | `GET`  | `/map/points` | **Signed in.** Your located scans (exact) and others' shared ones (rounded). |
 | `POST` | `/scans/<id>/report` | **Signed in, not the owner.** `{"reason", "details"}`; reasons from `/report-reasons`. |
 | `GET/POST` | `/moderation/reports`, `/moderation/scans/<id>` | **Moderators and admins.** The report queue; `{"action": "hide" or "keep"}`. |
 | `PATCH` | `/account/preferences` | `{"default_visibility": ...}` for new scans. |
-| `GET`  | `/scans/<id>/advice` | **Anyone who can see the scan.** Sourced management, the source's conditions compared with local weather, and nearby shared scans. |
+| `GET`  | `/scans/<id>/advice` | **Anyone who can see the scan.** Sourced management, the source's conditions compared with local weather, and nearby shared scans. For the owner of a scan linked to a field, also the field's growth stage and whether the disease matters now. |
+| `GET/POST` | `/fields` | **Signed in.** Your fields with their growth stage; `POST` adds one (`name`, `latitude`, `longitude`, `variety`, `sowing_date`, `duration_days`, `alert_radius_km`, `alerts_on`). |
+| `PATCH/DELETE` | `/fields/<id>` | **Owner.** Change or delete a field; its scans stay and are unlinked. |
+| `GET`  | `/alerts` | **Signed in.** Your open High/Critical results, diseases shared near your fields, what is done, and the badge count. |
+| `POST` | `/scans/<id>/follow-up` | **Owner.** `{"status": "watching", "solved" or "open", "note"}`. |
+| `POST/DELETE` | `/fields/<id>/outbreaks/<disease_id>/check` | **Owner of the field.** Mark a nearby disease as checked (`{"note"}`), or undo. |
 | `GET/POST` | `/scans/<id>/notes` | **Anyone who can see the scan.** The notes you may see; `POST {"body", "visibility"}` adds one. |
 | `PATCH/DELETE` | `/notes/<id>` | Edit (author) or delete (author, scan owner, moderator). |
 | `POST` | `/notes/<id>/report`, `/moderation/notes/<id>` | Report a public note; moderators `{"action": "hide" or "keep"}`. |
+| `GET/POST` | `/notifications`, `/notifications/read` | **Signed in.** Your updates and unread count; mark some (`{"ids": [...]}`) or all (`{"all": true}`) as read. |
+| `POST` | `/notes/<id>/helpful` | Mark a public note helpful (`DELETE` takes it back). Replies: `POST /scans/<id>/notes` with `parent_id`. |
+| `POST` | `/scans/<id>/block-author`, `/notes/<id>/block-author` | Block that person. `GET /account/blocks`, `DELETE /account/blocks/<id>` to list and undo. |
+| `POST` | `/account/email`, `/account/sessions/revoke` | Change email (confirmation link to the new address); sign out other devices. Both need the password. |
+| `GET`  | `/countries` | Countries (and which have national sources) and languages; set yours with `PATCH /account/preferences` `{"country", "language", "email_digest"}`. |
+| `GET`  | `/auth/providers`, `/auth/google/start` | Whether Google sign-in is on, and its start. |
+| `GET`  | `/privacy` | Privacy and terms page. |
+| `POST/DELETE` | `/account/avatar` | Upload (`image`) or remove your profile picture; `GET /avatars/<id>` serves one to signed-in people. |
+| `GET/POST/DELETE` | `/push/key`, `/push/subscribe`, `/push/test` | Push: the public key, subscribe or unsubscribe this browser, send yourself a test. |
 | `GET`  | `/models`   | Every trained model currently loaded, for the UI's model selector. |
-| `GET`  | `/model-comparison` | Head-to-head benchmark results written by `benchmark_models.py`, or `available: false` if none has been run. |
+| `GET`  | `/model-comparison` | Head-to-head benchmark results written by `training/benchmark.py`, or `available: false` if none has been run. |
 | `GET`  | `/model-info` | What is loaded: trained model vs demo, training metadata, OOD gate configuration. Backs the Profile view. |
 | `GET`  | `/healthz`  | Readiness for hosting platforms: `200` when the database answers and a model (or, in development, the demo classifier) can diagnose; `503` otherwise. Never rate-limited. |
 
@@ -423,7 +585,7 @@ deletes the temporary file and writes no rows.
 
 ## Training the model
 
-Training is done by [train_rice_vgg16.py](train_rice_vgg16.py). It uses **VGG16
+Training is done by [training/train_vgg16.py](training/train_vgg16.py). It uses **VGG16
 transfer learning** with two-phase fine-tuning and aggressive, field-realistic
 data augmentation (rotation, shifts, shear, zoom, flips, brightness and colour
 shifts) so the model generalizes from lab photos to phone photos taken in the
@@ -459,16 +621,16 @@ as a validation split automatically, and evaluates on `test/` at the end.
 
 ```bash
 # Basic run (CPU or single GPU, auto-detected)
-python train_rice_vgg16.py --data_dir ./rice_dataset
+python -m training.train_vgg16 --data_dir ./rice_dataset
 
 # Pick a GPU / increase batch size (needs more VRAM)
-python train_rice_vgg16.py --data_dir ./rice_dataset --gpu_id 0 --batch_size 64
+python -m training.train_vgg16 --data_dir ./rice_dataset --gpu_id 0 --batch_size 64
 
 # Use all available GPUs (MirroredStrategy)
-python train_rice_vgg16.py --data_dir ./rice_dataset --multi_gpu
+python -m training.train_vgg16 --data_dir ./rice_dataset --multi_gpu
 
 # Custom epoch budget
-python train_rice_vgg16.py --data_dir ./rice_dataset \
+python -m training.train_vgg16 --data_dir ./rice_dataset \
     --epochs_frozen 15 --epochs_finetune 25
 ```
 
@@ -516,17 +678,17 @@ Written to `--output_dir` (default `models/weights/`):
 
 ## Building the OOD detector
 
-After training, run [build_ood_detector.py](build_ood_detector.py) **once** to
+After training, run [training/build_ood_detector.py](training/build_ood_detector.py) **once** to
 build the out-of-distribution detector that lets the app reject non-rice images.
 
 The detectors currently shipped were built with these commands:
 
 ```bash
 D=./rice_dataset
-python build_ood_detector.py --data_dir $D --feature_source backbone   # VGG16
-python build_ood_detector.py --data_dir $D --feature_source backbone \
+python -m training.build_ood_detector --data_dir $D --feature_source backbone   # VGG16
+python -m training.build_ood_detector --data_dir $D --feature_source backbone \
     --model_path ./models/weights/rice_simple_cnn.keras  --prefix rice_simple_cnn
-python build_ood_detector.py --data_dir $D --feature_source head \
+python -m training.build_ood_detector --data_dir $D --feature_source head \
     --model_path ./models/weights/rice_mobilenetv2.keras --prefix rice_mobilenetv2
 # ResNet50 still uses its original head-feature detector — see below.
 ```
@@ -586,7 +748,7 @@ Three limitations worth knowing:
 
 Outputs:
 
-- `rice_ood_detector.pkl` — loaded automatically by `model_loader.py`.
+- `rice_ood_detector.pkl` — loaded automatically by `phytoscan/ml/classifier.py`.
 - `rice_ood_config.json` — human-readable summary (threshold, dimensions, stats).
 - `rice_ood_distribution.png` — visualisation of the log-likelihood distribution and threshold.
 
@@ -603,18 +765,18 @@ assertion into something reproducible on your own images.
 
 ### 1. Train an alternative
 
-[train_rice_baseline.py](train_rice_baseline.py) trains a non-VGG16 model on the
+[training/train_baseline.py](training/train_baseline.py) trains a non-VGG16 model on the
 **same data, same 80/20 split, same seed and same augmentation** — all imported
-from [rice_common.py](rice_common.py) so the pipelines cannot drift apart. Only
+from [training/common.py](training/common.py) so the pipelines cannot drift apart. Only
 the architecture varies.
 
 ```bash
 # The scientific control: identical task and schedule, no ImageNet pre-training.
-python train_rice_baseline.py --data_dir ./rice_dataset --arch simple_cnn
+python -m training.train_baseline --data_dir ./rice_dataset --arch simple_cnn
 
 # Genuinely competitive backbones
-python train_rice_baseline.py --data_dir ./rice_dataset --arch mobilenetv2
-python train_rice_baseline.py --data_dir ./rice_dataset --arch resnet50
+python -m training.train_baseline --data_dir ./rice_dataset --arch mobilenetv2
+python -m training.train_baseline --data_dir ./rice_dataset --arch resnet50
 ```
 
 | `--arch` | What it tests |
@@ -637,7 +799,7 @@ each model needs its own. Without one, that model will happily return a rice
 diagnosis for a photo of a car — the UI warns about this when you select it.
 
 ```bash
-python build_ood_detector.py --data_dir ./rice_dataset \
+python -m training.build_ood_detector --data_dir ./rice_dataset \
     --model_path ./models/weights/rice_simple_cnn.keras \
     --prefix rice_simple_cnn
 ```
@@ -645,7 +807,7 @@ python build_ood_detector.py --data_dir ./rice_dataset \
 ### 3. Benchmark them head to head
 
 ```bash
-python benchmark_models.py --data_dir ./rice_dataset
+python -m training.benchmark --data_dir ./rice_dataset
 ```
 
 Every discovered model is evaluated on the same held-out test set, and the
@@ -673,9 +835,14 @@ Below two models the selector hides itself — one option is not a choice.
 
 ## Deployment
 
-`python app.py` is for development only. Production runs the Docker image,
+`python -m phytoscan` is for development only. Production runs the Docker image,
 which uses gunicorn, applies migrations at start, and refuses to start without
 a `SECRET_KEY` or with missing or corrupted weights.
+
+**Where to host:** [docs/HOSTING.md](docs/HOSTING.md) compares the options and
+gives step-by-step instructions for your own PC behind a free Cloudflare
+Tunnel, Oracle Cloud Always Free, and Fly.io (`fly.toml` is ready). Set
+`SIGNUP_ALLOWLIST` to keep sign-up invite-only while testing.
 
 ### 1. Build and run the image
 
@@ -687,12 +854,12 @@ docker run -p 8000:8000 \
   phytoscan
 ```
 
-The container start runs `scripts/docker-entrypoint.sh`:
+The container start runs `deploy/docker-entrypoint.sh`:
 
 1. `scripts/fetch_weights.py` — verifies `models/weights/*.keras|.pkl` against
    `manifest.json`, downloading missing files from `WEIGHTS_BASE_URL`.
 2. `flask --app manage db upgrade` — applies database migrations.
-3. `gunicorn -c gunicorn.conf.py wsgi:app` — one worker with four threads.
+3. `gunicorn -c deploy/gunicorn.conf.py wsgi:app` — one worker with four threads.
 
 ### 2. Configuration
 
@@ -704,11 +871,17 @@ ones a host needs:
 | `SECRET_KEY` | Required in production. |
 | `DATABASE_URL` | Postgres for anything that must survive restarts. The default SQLite file lives inside the container and is lost on redeploy. |
 | `WEIGHTS_BASE_URL` | Where the weights are downloaded from when they are not baked into the image (an HF model repo, a GitHub release). |
-| `ENABLED_MODELS` | Each model costs memory in the worker; one or two fit a small server. |
+| `ENABLED_MODELS` | Each model costs memory in the worker; one or two fit a small server. Unset in production means all but ResNet50, whose rice check is leaky. |
 | `TRUSTED_PROXIES` | Number of proxies in front of the app (default 1 in production), so rate limits see visitor IPs. |
 | `PHOTO_DIR` | Kept photos and heatmaps. Mount a **persistent volume** here; a container's own disk is wiped on redeploy. |
+| `STORAGE_BACKEND=s3`, `S3_*` | Or keep photos in an S3-compatible bucket (Cloudflare R2, Backblaze B2) when the host has no persistent disk; also `pip install boto3==1.35.0`. |
+| `MFA_ENCRYPTION_KEY` | Fernet key for MFA secrets. Set once and keep it; otherwise it is derived from `SECRET_KEY`. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional "Sign in with Google". |
+| `MAP_TILE_URL`, `MAP_TILE_ATTRIBUTION` | Map tiles; OSM's public tiles suit light use only. |
+| `CONTACT_EMAIL` | Shown on `/privacy`. |
 | `MAIL_BACKEND`, `SMTP_*`, `MAIL_FROM` | Real email for confirmation and reset links (`console` only logs them). |
 | `PUBLIC_BASE_URL` | Your site's address, used in emailed links. |
+| `SIGNUP_ALLOWLIST` | Invite-only sign-up: comma-separated addresses and `@domains`. Empty lets anyone sign up; existing accounts always sign in. |
 | `RATELIMIT_STORAGE_URI` | `memory://` is per process; use Redis when running several containers. |
 
 ### 3. Why one worker
